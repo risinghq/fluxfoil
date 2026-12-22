@@ -6,6 +6,7 @@ use serde::Deserialize;
 use toml::value::Datetime;
 
 use crate::catalogue::{Element, LineRow, ResonanceRow};
+use crate::crystal::Crystal;
 use crate::error::{Error, Result};
 use crate::peak::{Region, Sides};
 use crate::uncertain::Measured;
@@ -23,7 +24,7 @@ pub struct Irradiation {
     /// Elements that the catalogue lacks, or that replace its own.
     #[serde(default, rename = "element")]
     pub elements: BTreeMap<String, Element>,
-    /// The same for the nuclides that capture.
+    /// The same for nuclides, with the reaction that activates them.
     #[serde(default, rename = "target")]
     pub targets: BTreeMap<String, OwnTarget>,
 }
@@ -36,17 +37,31 @@ pub struct OwnTarget {
     pub product: String,
     pub half_life_s: Measured,
     pub lines: Vec<LineRow>,
-    pub thermal: Measured,
-    pub integral: Measured,
-    pub effective_energy_ev: Measured,
-    #[serde(default = "one")]
-    pub westcott: f64,
+    /// These five describe a capture.
+    pub thermal: Option<Measured>,
+    pub integral: Option<Measured>,
+    pub effective_energy_ev: Option<Measured>,
+    pub westcott: Option<f64>,
     #[serde(default)]
     pub resonances: Vec<ResonanceRow>,
+    /// And these three a threshold reaction.
+    pub average_mb: Option<Measured>,
+    pub median_mev: Option<f64>,
+    /// Pairs of an energy in MeV and the cross section there.
+    pub cross_section_mb: Option<Vec<[f64; 2]>>,
 }
 
-fn one() -> f64 {
-    1.0
+/// The values that an own target cannot do without.
+#[derive(Clone, Copy, Debug)]
+pub enum OwnReaction {
+    Capture {
+        thermal: Measured,
+        integral: Measured,
+        effective_energy_ev: Measured,
+    },
+    Threshold {
+        average_mb: Measured,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -82,6 +97,8 @@ pub struct Detector {
     #[serde(default)]
     pub continuum_channels: Sides,
     pub efficiency: Calibration,
+    /// Corrects for coincidence summing when present.
+    pub crystal: Option<Crystal>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -238,6 +255,11 @@ impl Irradiation {
             .map_err(|e| e.within("[detector]"))?;
         check_lines(self.detector.efficiency.lines.as_deref())
             .map_err(|e| e.within("[detector.efficiency]"))?;
+        if let Some(crystal) = &self.detector.crystal {
+            crystal
+                .check()
+                .map_err(|e| e.within("[detector.crystal]"))?;
+        }
         for (name, element) in &self.elements {
             check_element(element).map_err(|e| e.within(format_args!("[element.{name}]")))?;
         }
@@ -254,17 +276,72 @@ impl Irradiation {
 }
 
 impl OwnTarget {
-    fn check(&self) -> Result<()> {
-        for (value, key) in [
-            (self.abundance, "abundance"),
-            (self.half_life_s, "half_life_s"),
-            (self.thermal, "thermal"),
-            (self.integral, "integral"),
-            (self.effective_energy_ev, "effective_energy_ev"),
-        ] {
-            positive(value, key)?;
+    /// The one reaction the table describes.
+    pub fn reaction(&self) -> Result<OwnReaction> {
+        let capture = [
+            (self.thermal.is_some(), "thermal"),
+            (self.integral.is_some(), "integral"),
+            (self.effective_energy_ev.is_some(), "effective_energy_ev"),
+            (self.westcott.is_some(), "westcott"),
+            (!self.resonances.is_empty(), "resonances"),
+        ];
+        if let Some(average_mb) = self.average_mb {
+            return match capture.iter().find(|(given, _)| *given) {
+                None => Ok(OwnReaction::Threshold { average_mb }),
+                Some((_, key)) => Err(Error::new(format!(
+                    "`{key}` is of a capture and `average_mb` of a threshold reaction; give one kind"
+                ))),
+            };
         }
-        above_zero(self.westcott, "westcott")?;
+        if self.median_mev.is_some() || self.cross_section_mb.is_some() {
+            return Err(Error::new("a threshold reaction needs `average_mb`"));
+        }
+        match (self.thermal, self.integral, self.effective_energy_ev) {
+            (Some(thermal), Some(integral), Some(effective_energy_ev)) => {
+                Ok(OwnReaction::Capture {
+                    thermal,
+                    integral,
+                    effective_energy_ev,
+                })
+            }
+            _ => Err(Error::new(
+                "a capture needs `thermal`, `integral` and `effective_energy_ev`, \
+                 and a threshold reaction `average_mb`",
+            )),
+        }
+    }
+
+    fn check(&self) -> Result<()> {
+        positive(self.abundance, "abundance")?;
+        positive(self.half_life_s, "half_life_s")?;
+        match self.reaction()? {
+            OwnReaction::Capture {
+                thermal,
+                integral,
+                effective_energy_ev,
+            } => {
+                positive(thermal, "thermal")?;
+                positive(integral, "integral")?;
+                positive(effective_energy_ev, "effective_energy_ev")?;
+            }
+            OwnReaction::Threshold { average_mb } => positive(average_mb, "average_mb")?,
+        }
+        if let Some(westcott) = self.westcott {
+            above_zero(westcott, "westcott")?;
+        }
+        if let Some(median) = self.median_mev {
+            above_zero(median, "median_mev")?;
+        }
+        if let Some(points) = &self.cross_section_mb {
+            let rising = points.windows(2).all(|pair| pair[0][0] < pair[1][0]);
+            let valid = points.iter().flatten().all(|v| *v >= 0.0 && v.is_finite());
+            if points.len() < 2 || !rising || !valid {
+                return Err(Error::new(
+                    "cross_section_mb needs two points or more, as [MeV, millibarn], \
+                     from the lowest energy to the highest",
+                ));
+            }
+        }
         if self.abundance.value() > 1.0 {
             return Err(Error::new("abundance is a fraction, at most 1"));
         }
@@ -400,7 +477,7 @@ fn positive(value: Measured, key: &str) -> Result<()> {
     }
 }
 
-fn above_zero(value: f64, key: &str) -> Result<()> {
+pub(crate) fn above_zero(value: f64, key: &str) -> Result<()> {
     if value > 0.0 && value.is_finite() {
         Ok(())
     } else {

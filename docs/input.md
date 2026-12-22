@@ -87,6 +87,17 @@ The whole table is optional.
 Two `energy_points` give a straight scale, and three or more a parabola. A peak
 must lie within 2 keV of where the scale puts it.
 
+With the size of the crystal, the counts that
+[coincidence summing](theory.md#coincidence-summing) takes from each peak are
+calculated and put back. The table is optional.
+
+| Key in `[detector.crystal]` | Meaning |
+| --- | --- |
+| `diameter_mm`, `length_mm` | of the germanium, from the data sheet of the detector |
+| `distance_mm` | from the source to the germanium: the distance to the end cap and the gap behind it, often 5 mm |
+| `dead_layer_mm` | germanium at the front that does not count, 0.7 by default; near 0 for an n-type crystal |
+| `window_mm` | aluminium in front of the crystal, 1 by default |
+
 | Key in `[detector.efficiency]` | Meaning |
 | --- | --- |
 | `source` | `{ nuclide = "Eu-152", activity_bq = [35000, 900], date = 2020-01-01 }`, from the certificate |
@@ -137,32 +148,52 @@ lines = [889.3, { kev = 1120.5, region = [2232, 2247], correction = [1.02, 0.01]
   one. Both ends belong to it. The results print the region of every peak.
 - `continuum` replaces `continuum_channels` of the detector for this line.
 - `correction` multiplies the net area of the peak. It is for an effect that is
-  not in the calculation, such as coincidence summing, absorption in the sample
-  or a count at another distance.
+  not in the calculation, such as absorption in the sample or a count at another
+  distance. Do not use it for coincidence summing together with
+  `[detector.crystal]`, which corrects for that already.
 
 A file of peak areas has no channels, so its lines take only a `correction`. Its
 usual lines are those the table lists.
 
 ## Nuclides and elements
 
-A `[target.NAME]` table gives the data of a capturing nuclide that the
+A `[target.NAME]` table gives the data of a reaction that the
 [catalogue](catalogue.md) lacks, and a monitor then names it as its `target`.
-With the name of a listed nuclide, the table replaces it.
+With the name of a listed one, the table replaces it. A name with brackets needs
+quotes, as in `[target."Zn-64(n,p)"]`.
 
 | Key | Meaning |
 | --- | --- |
 | `element` | symbol of its element |
 | `abundance` | fraction of the element's atoms, 1 at most |
+| `product` | name of the nuclide it becomes |
+| `half_life_s` | half-life of the product in seconds |
+| `lines` | gamma lines of the product, as `{ energy_kev = 739.5, percent = [12.12, 0.15] }` with the photons per 100 decays |
+
+A capture also has these keys:
+
+| Key | Meaning |
+| --- | --- |
 | `thermal` | capture cross section at 2200 m/s, in barn |
 | `integral` | resonance integral above 0.55 eV with its 1/v part, in barn |
 | `effective_energy_ev` | effective resonance energy |
 | `westcott` | Westcott factor, 1 when left out |
-| `product` | name of the nuclide it becomes |
-| `half_life_s` | half-life of the product in seconds |
-| `lines` | gamma lines of the product, as `{ energy_kev = 739.5, percent = [12.12, 0.15] }` with the photons per 100 decays |
-| `resonances` | `{ energy_ev, spin_factor, neutron_ev, gamma_ev }` for each resonance: its energy, statistical factor, neutron width and capture width |
+| `resonances` | `{ energy_ev, spin_factor, neutron_ev, gamma_ev }` for each resonance: its energy, statistical factor, neutron width and capture width; only for a monitor with a `shape` |
 
-Only a monitor with a `shape` needs `resonances`.
+A threshold reaction has these instead:
+
+| Key | Meaning |
+| --- | --- |
+| `average_mb` | mean cross section in the fission spectrum of U-235, in millibarn |
+| `cross_section_mb` | cross section at two energies or more, as `[[2.0, 43], [3.0, 191]]` in MeV and millibarn, from the lowest energy; straight between them and zero outside |
+| `median_mev` | energy above which half of the reactions happen; calculated when `cross_section_mb` is there |
+
+Only the shape of `cross_section_mb` counts, because `average_mb` sets its size.
+Without it, the monitor gives its own fast flux and takes no part in the
+[spectrum](theory.md#fast-flux).
+
+A product that the catalogue does not list has no decay scheme, so its lines get
+no correction for coincidence summing.
 
 An `[element.SYMBOL]` table does the same for an element.
 
@@ -174,10 +205,11 @@ An `[element.SYMBOL]` table does the same for an element.
 
 ## Results
 
-`run` prints the two fluxes, their ratio and alpha, the fast flux from each
-threshold monitor with its median energy, and then the inputs behind
+`run` prints the two fluxes, their ratio and alpha. With threshold monitors it
+adds the fast flux above 1 MeV, its spectrum in groups, and what each monitor
+gives alone with its median energy. Then come the inputs behind
 the uncertainty of each flux with their share of the variance. Below them are the
-peaks, the activity, the reaction rate and the self-shielding factors of each
+peaks with the share that summing leaves in them, the activity, the reaction rate and the self-shielding factors of each
 monitor, and the points of the efficiency curve. With more monitors than
 unknowns, each monitor also shows its distance from the fit in standard
 uncertainties. Uncertainties are one standard uncertainty.

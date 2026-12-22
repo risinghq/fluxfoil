@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
-import type { Flux, Monitor, Share } from '../evaluation'
+import type { FastSpectrum, Flux, Monitor, Share } from '../evaluation'
+import { FastFigure } from '../figures/fast'
 import { NeutronFigure } from '../figures/neutrons'
 import { download } from '../files'
 import { percent } from '../format'
@@ -15,14 +16,22 @@ export function FluxPage() {
     <Page title="Flux" lead={evaluation().name}>
       <Provenance />
       <div class="surface hero">
-        <NeutronFigure flux={evaluation().flux} fast={typicalFast(evaluation().monitors)} />
+        <NeutronFigure
+          flux={evaluation().flux}
+          fast={evaluation().fast ?? typicalFast(evaluation().monitors)}
+        />
       </div>
       <FluxFigures flux={evaluation().flux} />
-      <FastFigures monitors={evaluation().monitors} />
+      <Show
+        when={evaluation().fast}
+        fallback={<FissionFluxes title="Fast flux" monitors={evaluation().monitors} />}
+      >
+        {(spectrum) => <Fast spectrum={spectrum()} monitors={evaluation().monitors} />}
+      </Show>
       <Show when={!result().own}>
         <p class="note">
           The spectra were computed for a thermal flux of 5 × 10<sup>11</sup>, an epithermal flux of
-          1 × 10<sup>10</sup>, an alpha of 0.08 and a fast flux of 2 × 10<sup>11</sup>.
+          1 × 10<sup>10</sup>, an alpha of 0.08 and a fission flux of 2&nbsp;×&nbsp;10<sup>11</sup>.
         </p>
       </Show>
 
@@ -47,6 +56,9 @@ export function FluxPage() {
       <div class="budgets">
         <Budget name="Thermal flux" shares={evaluation().flux.thermal_budget} />
         <Budget name="Epithermal flux" shares={evaluation().flux.epithermal_budget} />
+        <Show when={evaluation().fast}>
+          {(fast) => <Budget name="Fast flux" shares={fast().budget} />}
+        </Show>
       </div>
 
       <Show when={result().own}>
@@ -114,14 +126,44 @@ function FluxFigures(props: { flux: Flux }) {
 /** The fast flux from the monitor that sees the widest part of it. */
 function typicalFast(monitors: Monitor[]): number | undefined {
   const seen = monitors.flatMap(({ fast }) => fast ?? [])
-  return seen.sort((a, b) => a.median_mev - b.median_mev)[0]?.flux.value
+  return seen.sort((a, b) => (a.median_mev ?? Infinity) - (b.median_mev ?? Infinity))[0]?.flux.value
 }
 
-function FastFigures(props: { monitors: Monitor[] }) {
+/** The spectrum that the monitors agree on, then each of them alone. */
+function Fast(props: { spectrum: FastSpectrum; monitors: Monitor[] }) {
+  return (
+    <>
+      <h2>Fast flux</h2>
+      <p>
+        The spectrum nearest to that of fission that gives each fast monitor its rate. The dashed
+        line is fission alone, and the band is one standard uncertainty.
+      </p>
+      <div class="surface">
+        <FastFigure spectrum={props.spectrum} />
+      </div>
+      <dl class="stats">
+        <div>
+          <dt>Fast flux above {props.spectrum.above_mev} MeV (cm⁻² s⁻¹)</dt>
+          <dd>
+            <Quantity of={props.spectrum.flux} />
+          </dd>
+        </div>
+      </dl>
+      <details class="more">
+        <summary>What each monitor says alone</summary>
+        <FissionFluxes monitors={props.monitors} />
+      </details>
+    </>
+  )
+}
+
+function FissionFluxes(props: { title?: string; monitors: Monitor[] }) {
   const seen = () => props.monitors.filter((monitor) => monitor.fast)
   return (
     <Show when={seen().length > 0}>
-      <h2>Fast flux</h2>
+      <Show when={props.title}>
+        <h2>{props.title}</h2>
+      </Show>
       <p>
         The flux of neutrons fresh from fission that would give each of these monitors its rate.
       </p>
@@ -135,10 +177,13 @@ function FastFigures(props: { monitors: Monitor[] }) {
               <dd>
                 <Quantity of={monitor.fast!.flux} />
               </dd>
-              <dd class="aside">
-                Half of its reactions come from neutrons above{' '}
-                {monitor.fast!.median_mev.toFixed(1)} MeV.
-              </dd>
+              <Show when={monitor.fast!.median_mev}>
+                {(median) => (
+                  <dd class="aside">
+                    Half of its reactions come from neutrons above {median().toFixed(1)} MeV.
+                  </dd>
+                )}
+              </Show>
             </div>
           )}
         </For>

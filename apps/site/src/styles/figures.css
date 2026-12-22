@@ -60,6 +60,12 @@
     stroke: var(--ink);
   }
 
+  .reference {
+    fill: none;
+    stroke: var(--muted);
+    stroke-dasharray: 4 4;
+  }
+
   .spectrum .counts {
     stroke-width: 1;
   }

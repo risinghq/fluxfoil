@@ -228,7 +228,7 @@ export function CountingOptions(props: {
         <Input
           id={`${props.id}-lines`}
           label="Lines (keV)"
-          hint="Empty: the strong ones. Write 411.8 in 817-830 to choose the channels to sum, 411.8 sides 4+8 to choose how many on each side give the background, and 411.8 x 1.02 ± 0.01 to correct the counts, as for coincidence summing."
+          hint="Empty: the strong ones. Write 411.8 in 817-830 to choose the channels to sum, 411.8 sides 4+8 to choose how many on each side give the background, and 411.8 x 1.02 ± 0.01 to correct the counts for something that nothing else here covers."
           wide
           value={props.of.lines}
           onValue={(value) => props.onValue('lines', value)}

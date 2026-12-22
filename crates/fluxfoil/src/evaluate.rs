@@ -4,8 +4,10 @@ use serde::Serialize;
 
 use crate::activity::{self, Lines, Peaks, Reading};
 use crate::catalogue::{Capture, Catalogue, Decay, Reaction, Threshold};
+use crate::coincidence;
 use crate::efficiency::{self, Curve, CurvePoint, FittedPoint, Point};
 use crate::error::{Error, Result};
+use crate::fast::{self, FastSpectrum};
 use crate::file::{Content, CountFile};
 use crate::flux::{self, Flux, Probe};
 use crate::irradiation::{Calibration, Count, Detector, Irradiation, Monitor};
@@ -23,6 +25,12 @@ const CALIBRATION_INTENSITY: f64 = 0.02;
 const DISCREPANT: f64 = 3.0;
 /// Reduced chi-squared above which the efficiency curve is worth a warning.
 const POOR_CURVE: f64 = 4.0;
+/// The same for the fast spectrum.
+const POOR_SPECTRUM: f64 = 4.0;
+/// Times the efficiency curve is fitted again with new coincidence losses.
+const CURVE_PASSES: usize = 20;
+/// Relative change of the curve that ends those passes.
+const CURVE_SETTLED: f64 = 1e-6;
 const BARN: f64 = 1e-24;
 
 #[derive(Debug, Serialize)]
@@ -31,6 +39,8 @@ pub struct Evaluation {
     pub flux: FluxReport,
     /// Other solutions that describe the same rates when alpha is fitted.
     pub alternatives: Vec<FluxReport>,
+    /// Of the threshold monitors whose cross section is known by energy.
+    pub fast: Option<FastSpectrum>,
     pub monitors: Vec<MonitorReport>,
     pub efficiency: EfficiencyReport,
     pub warnings: Vec<String>,
@@ -77,8 +87,9 @@ pub struct MonitorReport {
 pub struct FastFlux {
     /// Per cm² and second.
     pub flux: Uncertain,
-    /// Half of the reactions happen above this energy.
-    pub median_mev: f64,
+    /// Half of the reactions happen above this energy. Absent when the input
+    /// does not say.
+    pub median_mev: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,6 +97,9 @@ pub struct LineReport {
     pub energy_kev: f64,
     pub peak: Peak,
     pub efficiency: Uncertain,
+    /// Share of the counts that coincidence summing leaves in the peak. Absent
+    /// when it is not calculated.
+    pub coincidence: Option<Uncertain>,
     /// In Bq, when counting began.
     pub activity: Uncertain,
 }
@@ -112,6 +126,17 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<Vec<u8>>) -> 
             chi.sqrt()
         ));
     }
+    if let Some(crystal) = &input.detector.crystal {
+        let sampled = curve.sampled()?;
+        let impossible = |p: &&CurvePoint| p.efficiency.value > crystal.total(p.energy_kev);
+        if let Some(point) = sampled.iter().find(impossible) {
+            warnings.push(format!(
+                "at {:.0} keV the peaks hold more counts than [detector.crystal] can detect in \
+                 all; check its sizes and distance",
+                point.energy_kev
+            ));
+        }
+    }
 
     let mut monitors = Vec::new();
     for monitor in &input.monitors {
@@ -121,11 +146,22 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<Vec<u8>>) -> 
     }
     let mut solutions = solve(&catalogue, input, &monitors)?.into_iter();
     let flux = solutions.next().expect("a solver returns a solution");
+    let fast = fast_spectrum(&catalogue, &monitors)?;
+    if let Some(chi) = fast.as_ref().and_then(|fast| fast.reduced_chi_squared)
+        && chi > POOR_SPECTRUM
+    {
+        warnings.push(format!(
+            "the threshold monitors disagree by {:.1} times what their uncertainties and a \
+             plausible spectrum allow",
+            chi.sqrt()
+        ));
+    }
 
     Ok(Evaluation {
         name: input.name.clone(),
         flux,
         alternatives: solutions.collect(),
+        fast,
         monitors,
         efficiency: EfficiencyReport {
             degree: curve.degree(),
@@ -228,16 +264,45 @@ fn calibrate(
         .filter(|line| line.intensity.value >= CALIBRATION_INTENSITY)
         .map(|line| line.energy_kev)
         .collect();
-    let points: Vec<Point> = opened
-        .read(calibration.count(), decay, &strong, "calibration")?
-        .into_iter()
-        .map(|reading| Point {
-            energy_kev: reading.energy_kev,
-            peak: reading.peak,
-            counts_per_decay: reading.rate,
-        })
-        .collect();
-    efficiency::fit(&points, activity, calibration.degree)
+    let fit = |decay: &Decay| {
+        let points: Vec<Point> = opened
+            .read(calibration.count(), decay, &strong, "calibration")?
+            .into_iter()
+            .map(|reading| Point {
+                energy_kev: reading.energy_kev,
+                peak: reading.peak,
+                counts_per_decay: reading.rate,
+                coincidence: detector.crystal.as_ref().map(|_| reading.kept),
+            })
+            .collect();
+        efficiency::fit(&points, activity.clone(), calibration.degree)
+    };
+    let mut curve = fit(decay)?;
+    let Some(crystal) = &detector.crystal else {
+        return Ok(curve);
+    };
+    // The losses depend on the curve that they correct.
+    for _ in 0..CURVE_PASSES {
+        let peak = |kev: f64| curve.nearest(kev);
+        let next = fit(&coincidence::applied(
+            catalogue,
+            crystal,
+            &source.nuclide,
+            decay,
+            peak,
+        ))?;
+        let change = |point: &FittedPoint| {
+            (next.nearest(point.energy_kev) / curve.nearest(point.energy_kev) - 1.0).abs()
+        };
+        let settled = curve.points.iter().map(change).fold(0.0, f64::max) < CURVE_SETTLED;
+        curve = next;
+        if settled {
+            return Ok(curve);
+        }
+    }
+    Err(Error::new(
+        "the coincidence losses of the source do not settle; check the distance in [detector.crystal]",
+    ))
 }
 
 fn measure(
@@ -249,7 +314,19 @@ fn measure(
     warnings: &mut Vec<String>,
 ) -> Result<MonitorReport> {
     let target = catalogue.target(&monitor.target)?;
-    let decay = &target.decay;
+    let decay = match &input.detector.crystal {
+        None => &target.decay,
+        Some(crystal) => {
+            if catalogue.levels(&target.product).is_none() {
+                warnings.push(format!(
+                    "{}: the catalogue has no decay scheme of {}, so coincidence summing is left out",
+                    monitor.name, target.product
+                ));
+            }
+            let peak = |kev: f64| curve.nearest(kev);
+            &coincidence::applied(catalogue, crystal, &target.product, &target.decay, peak)
+        }
+    };
     let sample = Sample::new(catalogue, monitor, target)?;
     let shielding = match &target.reaction {
         Reaction::Capture(capture) => {
@@ -303,6 +380,7 @@ fn measure(
                 energy_kev: reading.energy_kev,
                 peak: reading.peak,
                 efficiency: curve.at(reading.energy_kev)?,
+                coincidence: input.detector.crystal.as_ref().map(|_| reading.kept),
                 activity,
             })
         })
@@ -351,6 +429,28 @@ impl FastFlux {
             median_mev: threshold.median_mev,
         }
     }
+}
+
+/// The spectrum that the threshold monitors agree on, if there are any.
+fn fast_spectrum(
+    catalogue: &Catalogue,
+    monitors: &[MonitorReport],
+) -> Result<Option<FastSpectrum>> {
+    let mut readings = Vec::new();
+    for monitor in monitors {
+        let reaction = &catalogue.target(&monitor.target)?.reaction;
+        if let (Reaction::Threshold(threshold), Some(fast)) = (reaction, &monitor.fast)
+            && let Some(shares) = &threshold.shares
+        {
+            readings.push(fast::Reading {
+                fission_flux: &fast.flux,
+                shares,
+            });
+        }
+    }
+    (!readings.is_empty())
+        .then(|| fast::adjust(&readings))
+        .transpose()
 }
 
 /// The best solution for the capture monitors and those that fit as well.

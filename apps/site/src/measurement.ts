@@ -50,6 +50,13 @@ export interface Nuclide {
   element: string
   abundance: string
   abundanceSigma: string
+  /** Which neutrons it reacts with. Each kind has fields of its own. */
+  kind: 'slow' | 'fast'
+  average: string
+  averageSigma: string
+  /** The cross section at some energies. */
+  curve: string
+  median: string
   thermal: string
   thermalSigma: string
   integral: string
@@ -72,6 +79,19 @@ export interface Element {
   absorption: string
 }
 
+/** The germanium of the detector. Without the first three, coincidence summing
+ * is left alone. */
+export interface Crystal {
+  diameter: string
+  length: string
+  distance: string
+  deadLayer: string
+  window: string
+}
+
+export const usesCrystal = ({ diameter, length, distance }: Crystal) =>
+  [diameter, length, distance].some(Boolean)
+
 export interface EnergyPoint {
   energy: string
   channel: string
@@ -89,6 +109,7 @@ export interface Measurement {
   points: EnergyPoint[]
   /** Channels on each side of a peak that give its continuum. */
   continuum: string
+  crystal: Crystal
   calibration: Calibration
   monitors: Monitor[]
   nuclides: Nuclide[]
@@ -116,6 +137,7 @@ export const blank = (): Measurement => ({
   temperature: '',
   points: LANDMARKS.map((energy) => ({ energy: String(energy), channel: '' })),
   continuum: '',
+  crystal: { diameter: '', length: '', distance: '', deadLayer: '', window: '' },
   calibration: {
     ...counting(),
     nuclide: 'Eu-152',
@@ -154,6 +176,11 @@ export const newNuclide = (): Nuclide => ({
   element: '',
   abundance: '',
   abundanceSigma: '',
+  kind: 'slow',
+  average: '',
+  averageSigma: '',
+  curve: '',
+  median: '',
   thermal: '',
   thermalSigma: '',
   integral: '',
@@ -186,6 +213,8 @@ const LINE = new RegExp(
 )
 /** An energy and its photons per 100 decays: `1293.6 84.8 ± 1.2`. */
 const GAMMA = new RegExp(String.raw`^(${NUMBER})\s+(${NUMBER})(?:\s*±\s*(${NUMBER}))?$`)
+/** An energy in MeV and the cross section there in millibarn. */
+const POINT = new RegExp(String.raw`^(${NUMBER})\s+(${NUMBER})$`)
 /** Energy, spin factor, neutron width and capture width. */
 const RESONANCE = new RegExp(
   `^${Array(4)
@@ -210,6 +239,13 @@ export const readsAsComposition = (text: string) => !matches(text, PART).include
 export const readsAsLines = (text: string) => !matches(text, LINE).includes(null)
 export const readsAsGammas = (text: string) =>
   items(text).length > 0 && !matches(text, GAMMA).includes(null)
+/** Two points or more, from the lowest energy to the highest. */
+export function readsAsCurve(text: string): boolean {
+  const points = matches(text, POINT)
+  const energies = points.map((point) => parse(point?.[1] ?? ''))
+  const rising = energies.every((energy, i) => i === 0 || energy > energies[i - 1])
+  return points.length !== 1 && !points.includes(null) && rising
+}
 export const readsAsResonances = (text: string) => !matches(text, RESONANCE).includes(null)
 
 /** The measurement as the input file that docs/input.md describes. */
@@ -249,6 +285,17 @@ export function toToml(m: Measurement): string {
       ['energy_points', list(points)],
       ['continuum_channels', sides(m.continuum)],
     ]),
+    ...(usesCrystal(m.crystal)
+      ? [
+          table('[detector.crystal]', [
+            ['diameter_mm', number(m.crystal.diameter)],
+            ['length_mm', number(m.crystal.length)],
+            ['distance_mm', number(m.crystal.distance)],
+            ['dead_layer_mm', number(m.crystal.deadLayer)],
+            ['window_mm', number(m.crystal.window)],
+          ]),
+        ]
+      : []),
     table('[detector.efficiency]', [
       ['source', `{ ${source.join(', ')} }`],
       ...count(c),
@@ -270,17 +317,13 @@ export function toToml(m: Measurement): string {
       ]),
     ),
     ...m.nuclides.map((nuclide) =>
-      table(`[target.${nuclide.name}]`, [
+      table(`[target.${text(nuclide.name)}]`, [
         ['element', text(nuclide.element)],
         ['abundance', measured(nuclide.abundance, nuclide.abundanceSigma)],
-        ['thermal', measured(nuclide.thermal, nuclide.thermalSigma)],
-        ['integral', measured(nuclide.integral, nuclide.integralSigma)],
-        ['effective_energy_ev', measured(nuclide.energy, nuclide.energySigma)],
-        ['westcott', number(nuclide.westcott)],
+        ...(nuclide.kind === 'fast' ? threshold(nuclide) : capture(nuclide)),
         ['product', text(nuclide.product)],
         ['half_life_s', measured(nuclide.halfLife, nuclide.halfLifeSigma)],
         ['lines', gammas(nuclide.lines)],
-        ['resonances', resonances(nuclide.resonances)],
       ]),
     ),
     ...m.elements.map((element) =>
@@ -310,6 +353,27 @@ function factors(monitor: Monitor): string | undefined {
   const resonance = measured(monitor.resonanceFactor, monitor.resonanceFactorSigma)
   return `{ thermal = ${thermal}, resonance = ${resonance} }`
 }
+
+const capture = (n: Nuclide): [string, string | undefined][] => [
+  ['thermal', measured(n.thermal, n.thermalSigma)],
+  ['integral', measured(n.integral, n.integralSigma)],
+  ['effective_energy_ev', measured(n.energy, n.energySigma)],
+  ['westcott', number(n.westcott)],
+  ['resonances', resonances(n.resonances)],
+]
+
+const threshold = (n: Nuclide): [string, string | undefined][] => [
+  ['average_mb', measured(n.average, n.averageSigma)],
+  ['median_mev', number(n.median)],
+  ['cross_section_mb', curve(n.curve)],
+]
+
+const curve = (value: string) =>
+  list(
+    matches(value, POINT)
+      .filter((point) => point !== null)
+      .map(([, energy, section]) => `[${number(energy)}, ${number(section)}]`),
+  )
 
 const list = (rows: string[]) => (rows.length > 0 ? `[${rows.join(', ')}]` : undefined)
 
@@ -382,6 +446,13 @@ export interface Input {
   detector: {
     energy_points?: [energy: number, channel: number][]
     continuum_channels?: Sides
+    crystal?: {
+      diameter_mm: number
+      length_mm: number
+      distance_mm: number
+      dead_layer_mm?: number
+      window_mm?: number
+    }
     efficiency: InputCounting & {
       source: { nuclide: string; activity_bq: Measured; date: string }
       degree?: number
@@ -404,9 +475,12 @@ export interface Input {
     {
       element: string
       abundance: Measured
-      thermal: Measured
-      integral: Measured
-      effective_energy_ev: Measured
+      average_mb?: Measured
+      median_mev?: number
+      cross_section_mb?: [energy: number, section: number][]
+      thermal?: Measured
+      integral?: Measured
+      effective_energy_ev?: Measured
       westcott?: number
       product: string
       half_life_s: Measured
@@ -439,6 +513,13 @@ export function fromInput(input: Input): Measurement {
         channel: shown(channel),
       })) ?? blank().points,
     continuum: besides(input.detector.continuum_channels),
+    crystal: {
+      diameter: shown(input.detector.crystal?.diameter_mm),
+      length: shown(input.detector.crystal?.length_mm),
+      distance: shown(input.detector.crystal?.distance_mm),
+      deadLayer: shown(input.detector.crystal?.dead_layer_mm),
+      window: shown(input.detector.crystal?.window_mm),
+    },
     calibration: {
       ...fromCounting(count),
       nuclide: source.nuclide,
@@ -476,6 +557,7 @@ export function fromInput(input: Input): Measurement {
     }),
     nuclides: Object.entries(input.target ?? {}).map(([name, own]) => {
       const [abundance, abundanceSigma] = pair(own.abundance)
+      const [average, averageSigma] = pair(own.average_mb)
       const [thermal, thermalSigma] = pair(own.thermal)
       const [integral, integralSigma] = pair(own.integral)
       const [energy, energySigma] = pair(own.effective_energy_ev)
@@ -485,6 +567,11 @@ export function fromInput(input: Input): Measurement {
         element: own.element,
         abundance,
         abundanceSigma,
+        kind: own.average_mb === undefined ? 'slow' : 'fast',
+        average,
+        averageSigma,
+        curve: (own.cross_section_mb ?? []).map((point) => point.join(' ')).join(', '),
+        median: shown(own.median_mev),
         thermal,
         thermalSigma,
         integral,

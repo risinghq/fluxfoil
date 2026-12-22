@@ -19,14 +19,19 @@ export function PeaksPage() {
           <For each={monitors()}>
             {(monitor) => (
               <For each={monitor.lines}>
-                {(line) => (
-                  <PeakFigure name={monitor.name} energy={line.energy_kev} peak={line.peak} />
-                )}
+                {(line) => <PeakFigure name={monitor.name} line={line} />}
               </For>
             )}
           </For>
         </div>
       </div>
+
+      <Show when={monitors().some(({ lines }) => lines.some((line) => line.coincidence))}>
+        <p class="note">
+          Two photons of one decay that arrive together do not count in their peaks. Each rate is
+          corrected for the share of the counts that this summing leaves.
+        </p>
+      </Show>
 
       <h2>Reaction rates</h2>
       <p>

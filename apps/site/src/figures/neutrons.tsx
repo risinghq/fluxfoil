@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import type { Flux } from '../evaluation'
+import type { FastSpectrum, Flux, Group } from '../evaluation'
 import { signed } from '../format'
 import { Plot } from './frame'
 
@@ -24,12 +24,31 @@ function fission(energy: number): number {
   return 0.453 * mev * Math.exp(-1.036 * mev) * Math.sinh(Math.sqrt(2.29 * mev))
 }
 
+/** The flux per unit lethargy on a smooth curve through the middle of each group. */
+function through(groups: Group[], mev: number): number {
+  const points = groups.map(({ low_mev, high_mev, flux }) => ({
+    at: Math.log(low_mev * high_mev) / 2,
+    height: Math.log(flux.value / Math.log(high_mev / low_mev)),
+  }))
+  if (mev < groups[0].low_mev) return 0
+  const at = Math.log(mev)
+  const next = Math.min(
+    Math.max(
+      points.findIndex((p) => p.at > at),
+      1,
+    ),
+    points.length - 1,
+  )
+  const [a, b] = [points[next - 1], points[next]]
+  return Math.exp(a.height + ((b.height - a.height) * (at - a.at)) / (b.at - a.at))
+}
+
 /** The fluxes per unit lethargy against neutron energy: a Maxwellian at room
- * temperature, the 1/E^(1+alpha) shape above the cutoff, and a fission spectrum
- * when the fast flux is known. */
+ * temperature, the 1/E^(1+alpha) shape above the cutoff, and the fast neutrons:
+ * their spectrum in groups, or the size of a fission spectrum. */
 export function NeutronFigure(props: {
   flux: Flux
-  fast?: number
+  fast?: FastSpectrum | number
   height?: number
   plain?: boolean
 }) {
@@ -43,7 +62,12 @@ export function NeutronFigure(props: {
   }
   const epithermal = (energy: number) =>
     props.flux.epithermal.value * energy ** -props.flux.alpha.value
-  const fresh = (energy: number) => (props.fast ?? 0) * fission(energy)
+  const fresh = (energy: number) => {
+    const { fast } = props
+    if (fast === undefined) return 0
+    if (typeof fast === 'number') return fast * fission(energy)
+    return through(fast.groups, energy / 1e6)
+  }
   const top = () =>
     1.6 *
     Math.max(thermal(2 * ROOM), epithermal(CUTOFF), epithermal(ENERGIES[1]), fresh(FISSION_PEAK))

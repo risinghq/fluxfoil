@@ -28,11 +28,13 @@ pub fn list() -> Result<(), String> {
     for target in Catalogue::built_in().targets() {
         if let Reaction::Threshold(threshold) = &target.reaction {
             println!(
-                "{:14}{:9}{:>18}{:>18.2}  {}",
+                "{:14}{:9}{:>18}{:>18}  {}",
                 target.name,
                 target.product,
                 figure(&threshold.average),
-                threshold.median_mev,
+                threshold
+                    .median_mev
+                    .map_or(String::new(), |mev| format!("{mev:.2}")),
                 lines(target)
             );
         }

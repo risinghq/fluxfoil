@@ -47,10 +47,54 @@ The certificate shifts the whole curve at once. Its uncertainty is kept apart
 from the fit and stays common to every monitor, so it does not average out.
 
 The curve is used from the lowest to the highest line of the source and 1 keV
-beyond. Counts lost to true coincidence summing are not calculated, so source
-and monitors belong far enough from the detector for it to be small. A known
-loss goes in the input as the [correction of a line](input.md#lines), which
-multiplies the net area of the peak.
+beyond.
+
+## Coincidence summing
+
+Most nuclides emit several photons in one decay. When two of them reach the
+detector together, it records one pulse with the sum of what they leave, and a
+full-energy peak loses a count or gains one. The share $k$ of the counts that
+stays in a peak depends on the detector and the decay scheme, not on the
+activity. It is calculated when the input gives the size of the
+[crystal](input.md#detector), and the efficiency and the activity use
+$C / k$ in place of $C$. Without the size nothing is corrected, so the source and
+the monitors belong far enough from the detector for the loss to be small.
+
+The daughter reaches level $i$ directly in $f_i$ of the decays. It leaves by
+transition $ij$ in a share $b_{ij}$ of the cases, with $\alpha_{ij}$ conversion
+electrons per photon. Each transition is missed or fully caught with the chances
+
+$$m_{ij} = b_{ij} \left(1 - \frac{\varepsilon_t}{1 + \alpha_{ij}}\right), \qquad
+c_{ij} = \frac{b_{ij}\, \varepsilon_p}{1 + \alpha_{ij}}$$
+
+where $\varepsilon_p$ is the peak efficiency at its energy and $\varepsilon_t$ the
+total efficiency, the chance that the photon leaves any energy at all. Three
+sums over the paths through the levels follow:
+
+- $U_i = f_i (1 - 2 \varepsilon_t(511)\, p_i) + \sum_h U_h m_{hi}$, how often level
+  $i$ is reached with nothing seen before. $p_i$ is the share of positron decays
+  in $f_i$.
+- $Q_j = \sum_k m_{jk} Q_k$, the chance that nothing is seen after level $j$, with
+  $Q = 1$ at the end of the decay.
+- $S_{ij} = c_{ij} + \sum_k c_{ik} S_{kj}$, the chance that all the energy between
+  two levels is caught, in one photon or in several.
+
+With $N_i$ for how often level $i$ is reached at all,
+
+$$k_{ij} = \frac{U_i\, S_{ij}\, Q_j}{N_i\, c_{ij}}$$
+
+A level that lives longer than 10 µs ends the event, and what follows it is
+another one.
+
+The total efficiency comes from the geometry: a point source on the axis of a
+germanium cylinder, behind the aluminium window and the dead layer. For each
+direction it is the chance to pass both and then interact in the crystal, with
+the attenuation of germanium and aluminium without coherent scattering. Its
+relative uncertainty is set to 15 %. The efficiency curve and the shares depend
+on each other, so they are calculated in turn until both settle.
+
+Left out are the angular correlation between photons, X-rays, a source with a
+size or off the axis, and the hole of a coaxial crystal.
 
 ## Activity
 
@@ -157,19 +201,46 @@ Trkov lists for the Thetis reactor, in his Table 3.
 
 ## Fast flux
 
-A threshold reaction needs neutrons of a few MeV. Its rate gives
+A threshold reaction needs neutrons of about 1 MeV or more. Each monitor alone
+gives
 
 $$\varphi_{fast} = \frac{R}{\bar\sigma}$$
 
 where $\bar\sigma$ is the mean cross section over the spectrum of the neutrons
 that thermal fission of U-235 emits. The result is the flux of unmoderated fission
-neutrons that would cause the rate. It is not the flux above some energy, and the
-real spectrum at a position differs from that of fission. Monitors with different
-median energies then disagree, and the difference shows how the spectrum changed.
+neutrons that would cause the rate. The real spectrum at a position differs from
+that of fission, so monitors with different median energies disagree. The median
+energy is the one above which half of the reactions happen in the fission
+spectrum.
 
-The median energy is the one above which half of the reactions happen in the
-fission spectrum. The fast flux is computed for each monitor and does not enter
-the fit of the other two.
+The monitors together give the spectrum. It is the one closest to that of fission
+that explains their rates, in 18 groups from 0.1 to 20 MeV:
+
+$$\varphi_g = e^{a + s_g} \chi_g, \qquad
+\frac{R_m}{\bar\sigma_m} = e^a \sum_g w_{mg}\, e^{s_g}$$
+
+$\chi_g$ is the fraction of fission neutrons in group $g$, and $w_{mg}$ the
+fraction of the reactions of monitor $m$ that happen there in the fission
+spectrum. The level $a$ is free. The shape $s_g$ starts at zero with an
+uncertainty that says how far a real spectrum is expected to be from fission:
+
+- a standard deviation of 0.5 above 1 MeV, which grows below by 0.5 for each
+  decade of energy, because moderated neutrons collect there;
+- a correlation of $e^{-d^2 / 2}$ between two groups, with $d$ their distance in
+  $\ln E$ divided by 0.7, because a spectrum changes smoothly.
+
+The solution is by generalised least squares on the logarithms of the rates. With
+one monitor it is the fission spectrum at the level of that monitor. A reduced
+$\chi^2$ above 4 raises a warning.
+
+The reported fast flux is that of the neutrons above 1 MeV. Its uncertainty
+includes the part of the shape that the monitors leave open, which the budget
+lists as the shape of the fast spectrum. That part is large without a monitor
+that reacts near 1 MeV, such as In-115(n,n'). Nickel, iron and aluminium react
+from 2 MeV up, and in a moderated spectrum the flux they give above 1 MeV tends
+to be too low. The groups below 1 MeV rest mostly on the assumed shape.
+
+The fast flux does not enter the fit of the other two.
 
 Some products have a second origin, which the calculation leaves out:
 

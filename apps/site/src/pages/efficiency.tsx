@@ -22,7 +22,7 @@ export function EfficiencyPage() {
         <summary>Show the {efficiency().points.length} peaks</summary>
         <div class="peaks">
           <For each={efficiency().points}>
-            {(point) => <PeakFigure name="Source" energy={point.energy_kev} peak={point.peak} />}
+            {(point) => <PeakFigure name="Source" line={point} />}
           </For>
         </div>
       </details>

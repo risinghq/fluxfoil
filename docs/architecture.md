@@ -23,13 +23,18 @@ browser. The steps below follow `fluxfoil run`.
    it.
 7. [efficiency.rs](../crates/fluxfoil/src/efficiency.rs) fits the readings of
    the source to a `Curve`, which turns the readings of a monitor into an
-   activity.
+   activity. With the size of the crystal,
+   [coincidence.rs](../crates/fluxfoil/src/coincidence.rs) first gives each line
+   the share of its counts that summing leaves, from the total efficiency of
+   [crystal.rs](../crates/fluxfoil/src/crystal.rs). It needs the curve too, so
+   `evaluate.rs` repeats both until they settle.
 8. [sample.rs](../crates/fluxfoil/src/sample.rs) counts the target atoms of a
    monitor and takes its two factors from
    [shielding.rs](../crates/fluxfoil/src/shielding.rs).
 9. [flux.rs](../crates/fluxfoil/src/flux.rs) receives one `Probe` per capture
-   monitor, its rate and factors, and solves for the flux. A threshold monitor
-   gives its fast flux in `evaluate.rs`.
+   monitor, its rate and factors, and solves for the flux. The
+   threshold monitors go to [fast.rs](../crates/fluxfoil/src/fast.rs), which
+   adjusts the fission spectrum to them.
 
 Three modules serve all the steps:
 
