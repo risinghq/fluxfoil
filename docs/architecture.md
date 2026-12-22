@@ -40,19 +40,30 @@ Three modules serve all the steps:
 
 ## Site
 
-[apps/site/](../apps/site/src/app.tsx) is one page with no server: the files
-that a person chooses never leave the browser.
+[apps/site/](../apps/site/src/router.ts) has no server: the files that a person
+chooses never leave the browser. An introduction leads to two groups of pages,
+four steps that ask for a measurement and three pages that show a result.
 
-1. [files.ts](../apps/site/src/files.ts) finds the input file among the chosen
-   ones and matches the others to the spectra it names.
-2. [crates/fluxfoil-wasm/](../crates/fluxfoil-wasm/src/lib.rs) takes the text of
+1. [measurement.ts](../apps/site/src/measurement.ts) is what the four steps fill
+   in, as the text of each field. It writes that as the [input file](input.md)
+   and reads one back, so the site and the command open the same setups. A date
+   with an offset is read back in UTC.
+2. [problems.ts](../apps/site/src/problems.ts) lists what is missing or wrong in
+   a field. A step shows its problems once the person tries to leave it. What
+   only the evaluation can tell comes from the library.
+3. [crates/fluxfoil-wasm/](../crates/fluxfoil-wasm/src/lib.rs) takes the text of
    the input and of each spectrum, and returns the `Evaluation` as the JSON that
    `--json` prints. [evaluation.ts](../apps/site/src/evaluation.ts) is the type
    of that JSON and changes with it.
-3. [results.tsx](../apps/site/src/results.tsx) shows it. It rounds and draws,
-   and computes nothing: the counts around a peak and the sampled efficiency
+4. The [pages](../apps/site/src/pages/flux.tsx) of the result round and draw,
+   and compute nothing: the counts around a peak and the sampled efficiency
    curve come from the library.
 
-The page opens on the synthetic irradiation. The build evaluates it with the
-command, so [example.ts](../apps/site/src/example.ts) has the result before the
-wasm loads. Its spectra load only when an evaluation needs them.
+[session.ts](../apps/site/src/session.ts) holds what the pages share: the
+measurement, its spectra and the result. It keeps them in the browser's local
+storage, under a prefix whose number goes up when their shape changes.
+
+The result pages show the synthetic irradiation until a person evaluates their
+own. The build evaluates it with the command, so
+[example.ts](../apps/site/src/example.ts) has the result before the wasm loads.
+Its spectra load only when someone fills in the example.

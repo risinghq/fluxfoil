@@ -1,0 +1,145 @@
+@layer layout {
+  .app {
+    display: grid;
+    grid-template: auto 1fr / 17rem minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  .bar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .bar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration: none;
+  }
+
+  .bar nav {
+    display: flex;
+    gap: 1.25rem;
+    font-size: var(--t-small);
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100dvh;
+    padding: 1.5rem 0.75rem;
+    overflow-y: auto;
+    font-size: var(--t-small);
+  }
+
+  .pages p {
+    margin-block: 1.5rem 0.25rem;
+    padding-inline: 0.75rem;
+    color: var(--muted);
+    font-size: var(--t-label);
+    font-weight: 500;
+  }
+
+  .pages a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.25rem;
+    padding-inline: 0.75rem;
+    border-radius: var(--r-item);
+    color: var(--soft);
+    text-decoration: none;
+  }
+
+  .pages [aria-current] {
+    background: var(--fill);
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .check {
+    width: 1rem;
+    height: 1rem;
+    fill: var(--soft);
+  }
+
+  .check path {
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 1.5;
+  }
+
+  .pick {
+    display: none;
+  }
+
+  main {
+    width: 100%;
+    max-width: calc(46rem + 3rem);
+    margin-inline: auto;
+    padding: 4rem 1.5rem 6rem;
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  .skip {
+    position: absolute;
+    inset: 0.5rem auto auto 0.5rem;
+    z-index: 1;
+    padding: 0.5rem 1rem;
+    border-radius: var(--r-control);
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  .skip:not(:focus) {
+    clip-path: inset(50%);
+  }
+
+  @media (hover: hover) {
+    .bar a:hover {
+      text-decoration: underline;
+    }
+
+    .pages a:not([aria-current]):hover {
+      background: var(--quiet);
+      color: var(--ink);
+    }
+  }
+
+  @media (max-width: 56rem) {
+    .app {
+      grid-template: auto auto 1fr / minmax(0, 1fr);
+    }
+
+    .bar {
+      padding: 0.25rem 1rem;
+    }
+
+    .sidebar {
+      position: static;
+      padding: 1rem 1rem 0;
+    }
+
+    .pages {
+      display: none;
+    }
+
+    .pick {
+      display: block;
+      width: 100%;
+    }
+
+    main {
+      padding: 2rem 1rem 4rem;
+    }
+  }
+}

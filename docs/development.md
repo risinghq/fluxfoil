@@ -17,7 +17,7 @@ mise run check
   - `tests/recovery.rs`: computes spectra in the same way and checks that an
     evaluation finds the flux again.
 - `crates/fluxfoil-wasm/`: the library for a browser.
-- `apps/site/`: the page that uses it.
+- `apps/site/`: the site that uses it.
 - `tools/`: the scripts that write two of the data tables.
 
 ## Site
@@ -27,7 +27,7 @@ mise run site-dev    # serves it with live reload
 mise run site        # type-checks it and builds apps/site/dist
 ```
 
-Both first build the wasm and evaluate the example that the page opens on. After
+Both first build the wasm and evaluate the example that the site shows. After
 a change to a crate, `mise run wasm` updates a running `site-dev`. The version
 of wasm-bindgen in `mise.toml` and the one in `Cargo.lock` have to be the same.
 

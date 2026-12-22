@@ -1,0 +1,115 @@
+@layer figures {
+  .peaks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 1.75rem 2rem;
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    margin-block-end: 0.75rem;
+    font-size: var(--t-small);
+  }
+
+  figcaption span {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cards figcaption {
+    display: none;
+  }
+
+  .plot {
+    min-width: 0;
+  }
+
+  .plot text {
+    fill: var(--muted);
+    font-size: var(--t-label);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .plot .name {
+    fill: var(--ink);
+    font-weight: 500;
+  }
+
+  .grid,
+  .axis {
+    stroke: var(--line);
+  }
+
+  .fill {
+    fill: var(--data);
+    fill-opacity: 0.18;
+  }
+
+  .floor,
+  .counts,
+  .curve {
+    fill: none;
+    stroke: var(--data);
+    stroke-width: 1.5;
+  }
+
+  .counts {
+    stroke: var(--ink);
+  }
+
+  .spectrum .counts {
+    stroke-width: 1;
+  }
+
+  .spectrum .mark {
+    stroke: var(--data);
+  }
+
+  .spectrum .pointed {
+    stroke: var(--muted);
+    stroke-dasharray: 3 3;
+  }
+
+  .spectrum .target {
+    fill: transparent;
+    cursor: crosshair;
+  }
+
+  .point {
+    fill: var(--ink);
+  }
+
+  .error-bar {
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+
+  .picture {
+    margin-inline: auto;
+    fill: var(--ink);
+  }
+
+  .picture path {
+    fill: none;
+    stroke: var(--edge);
+    stroke-width: 1.5;
+  }
+
+  .picture .faint {
+    stroke-dasharray: 2 5;
+  }
+
+  .picture .ray {
+    stroke: var(--data);
+  }
+
+  .picture rect {
+    fill: var(--data);
+    fill-opacity: 0.18;
+    stroke: var(--data);
+    stroke-width: 1.5;
+  }
+}

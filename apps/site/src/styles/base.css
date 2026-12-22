@@ -1,0 +1,135 @@
+@layer reset, tokens, base, layout, parts, forms, figures;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  * {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer tokens {
+  :root {
+    --ground: oklch(0.994 0.001 107);
+    --surface: oklch(1 0 0);
+    --quiet: oklch(0.976 0.001 100);
+    --fill: oklch(0.932 0.002 100);
+    --ink: oklch(0.244 0.007 97);
+    --soft: oklch(0.379 0.008 97);
+    --muted: oklch(0.522 0.009 100);
+    --line: oklch(0 0 0 / 0.08);
+    --edge: oklch(0 0 0 / 0.16);
+    --control: oklch(0 0 0 / 0.46);
+    --error: oklch(0.501 0.18 28);
+    /* Colour is for data: net areas, the fluxes, the efficiency curve and shares. */
+    --data: oklch(0.52 0.15 255);
+
+    --text: 'Inter Variable', system-ui, sans-serif;
+    --t-label: 0.75rem;
+    --t-small: 0.875rem;
+    --t-body: 1rem;
+    --t-head: 1.25rem;
+    --t-title: 1.5rem;
+
+    --r-item: 0.375rem;
+    --r-control: 0.5rem;
+    --r-surface: 0.75rem;
+  }
+}
+
+@layer base {
+  html {
+    color: var(--soft);
+    background: var(--ground);
+    font: 400 var(--t-body) / 1.65 var(--text);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  strong {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    font-size: var(--t-title);
+    line-height: 1.33;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    font-size: var(--t-head);
+    line-height: 1.4;
+  }
+
+  h3 {
+    font-size: var(--t-small);
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  sup {
+    font-size: 0.7em;
+    line-height: 0;
+  }
+
+  code {
+    font: inherit;
+    color: var(--ink);
+  }
+
+  a {
+    color: var(--ink);
+    text-decoration-color: var(--edge);
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before {
+      transition: none;
+    }
+  }
+}
