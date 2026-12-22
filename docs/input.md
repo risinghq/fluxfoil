@@ -97,4 +97,6 @@ monitor, and the points of the efficiency curve. With more monitors than
 unknowns, each monitor also shows its distance from the fit in standard
 uncertainties. Uncertainties are one standard uncertainty.
 
-`--json` prints the same results with all their digits.
+`--json` prints the same results with all their digits, and adds what a figure
+needs: the counts and the continuum around each peak, and the efficiency curve
+at a series of energies.

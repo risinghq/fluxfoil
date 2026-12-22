@@ -5,15 +5,31 @@ mise install
 mise run check
 ```
 
-`mise install` pins Rust. `mise run check` runs what CI runs: the formatter,
-clippy with and without the `cli` feature, the API docs and the tests.
-`cargo run --` stands in for `fluxfoil` in the manual's commands.
+`mise install` installs Rust, bun and wasm-bindgen at their pinned versions.
+`mise run check` checks the crates: the formatter, clippy with and without the
+`cli` feature, the API docs and the tests. `cargo run --` stands in for
+`fluxfoil` in the manual's commands.
 
 - `crates/fluxfoil/`: the library and, in `src/bin/fluxfoil/`, the command.
   - `data/`: the [nuclear data](catalogue.md) the library embeds.
-  - `tests/recovery.rs`: makes spectra from a known flux and checks that an
-    evaluation finds it again.
+  - `examples/synthetic/`: an irradiation whose spectra are computed from a
+    known flux. `mise run example` writes them again.
+  - `tests/recovery.rs`: computes spectra in the same way and checks that an
+    evaluation finds the flux again.
+- `crates/fluxfoil-wasm/`: the library for a browser.
+- `apps/site/`: the page that uses it.
 - `tools/`: the scripts that write two of the data tables.
+
+## Site
+
+```bash
+mise run site-dev    # serves it with live reload
+mise run site        # type-checks it and builds apps/site/dist
+```
+
+Both build the wasm first. After a change to a crate, `mise run wasm` updates a
+running `site-dev`. The version of wasm-bindgen in `mise.toml` and the one in
+`Cargo.lock` have to be the same.
 
 ## Adding a monitor
 

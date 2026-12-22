@@ -20,6 +20,12 @@ fluxfoil new    # writes irradiation.toml, to fill in
 fluxfoil run    # reads it and prints the fluxes
 ```
 
+The [synthetic irradiation](crates/fluxfoil/examples/synthetic/irradiation.toml)
+is a complete input with its spectra, computed from a known flux.
+
+The same evaluation runs in the browser, with a figure of every peak.
+`mise run site-dev` serves the page from a clone.
+
 ## Features
 
 - One text file describes the irradiation, the detector and the monitors.

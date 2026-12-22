@@ -1,9 +1,9 @@
 # Architecture
 
-fluxfoil is one crate, [crates/fluxfoil/](../crates/fluxfoil/src/lib.rs): a
-library that makes every decision, and a command behind the default `cli`
-feature that reads files and prints. The library does no file access. This page
-follows `fluxfoil run`.
+[crates/fluxfoil/](../crates/fluxfoil/src/lib.rs) is a library that makes every
+decision, and a command behind the default `cli` feature that reads files and
+prints. The library does no file access, so the [site](#site) runs it in the
+browser. The steps below follow `fluxfoil run`.
 
 1. [run.rs](../crates/fluxfoil/src/bin/fluxfoil/run.rs) reads the input file and
    gives the library a function that loads a spectrum by name.
@@ -37,3 +37,18 @@ Three modules serve all the steps:
   [nuclear data](catalogue.md).
 - [linear.rs](../crates/fluxfoil/src/linear.rs): the least-squares solution as
   a matrix that acts on the data, so uncertainties pass through it too.
+
+## Site
+
+[apps/site/](../apps/site/src/app.tsx) is one page with no server: the files
+that a person chooses never leave the browser.
+
+1. [files.ts](../apps/site/src/files.ts) finds the input file among the chosen
+   ones and matches the others to the spectra it names.
+2. [crates/fluxfoil-wasm/](../crates/fluxfoil-wasm/src/lib.rs) takes the text of
+   the input and of each spectrum, and returns the `Evaluation` as the JSON that
+   `--json` prints. [evaluation.ts](../apps/site/src/evaluation.ts) is the type
+   of that JSON and changes with it.
+3. [results.tsx](../apps/site/src/results.tsx) shows it. It rounds and draws,
+   and computes nothing: the counts around a peak and the sampled efficiency
+   curve come from the library.

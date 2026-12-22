@@ -13,6 +13,19 @@ updates:
           - minor
           - patch
 
+  - package-ecosystem: bun
+    directories:
+      - /apps/site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: github-actions
     directories:
       - /
