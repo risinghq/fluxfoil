@@ -167,7 +167,7 @@ function NuclideFields(props: { nuclide: Nuclide; at: number }) {
             <Input
               id={`${id()}-resonances`}
               label="Resonances"
-              hint="Needed for self-shielding from a shape. For each one: energy, spin factor, neutron width and capture width, in eV, as in 340.8 0.4167 23.68 0.4097"
+              hint="Needed for self-shielding from a shape. For each one: energy, spin factor, neutron width and capture width, in eV, as in 132 0.5625 5.2701 0.47"
               wide
               value={n().resonances}
               onValue={(v) => set('resonances', v)}
