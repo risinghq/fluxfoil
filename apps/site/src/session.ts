@@ -32,7 +32,7 @@ export interface Result {
 const exampleResult: Result = { evaluation: example.evaluation, input: example.input, own: false }
 
 /** Changes with the shape of what is stored, so an older one is left alone. */
-const PREFIX = 'fluxfoil.3.'
+const PREFIX = 'fluxfoil.4.'
 
 function recall<T>(key: string, otherwise: T): T {
   try {
@@ -91,7 +91,7 @@ function start() {
   const catalogue = createMemo(() => {
     const own = measurement.nuclides
       .filter(({ name }) => name !== '')
-      .map(({ name, element }): Target => ({ name, element, fast: false }))
+      .map(({ name, element, kind }): Target => ({ name, element, fast: kind === 'fast' }))
     const kept = listed()?.filter(({ name }) => !own.some((nuclide) => nuclide.name === name))
     return kept && [...kept, ...own]
   })

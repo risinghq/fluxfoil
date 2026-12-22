@@ -2,7 +2,9 @@ use std::fs;
 use std::path::Path;
 
 use anstream::println;
-use fluxfoil::{Error, Evaluation, FluxReport, Irradiation, MonitorReport, Share};
+use fluxfoil::{
+    Error, Evaluation, FastSpectrum, FluxReport, Irradiation, MonitorReport, Share, Uncertain,
+};
 
 use crate::ui::{self, HEADING, figure};
 
@@ -34,10 +36,16 @@ fn print(evaluation: &Evaluation) {
         println!("\n{HEADING}Another solution that fits{HEADING:#}");
         flux(other);
     }
-    fast(&evaluation.monitors);
+    fission(&evaluation.monitors);
+    if let Some(fast) = &evaluation.fast {
+        spectrum(fast);
+    }
     println!("\n{HEADING}Uncertainty{HEADING:#}");
     budget("thermal", &evaluation.flux.thermal_budget);
     budget("epithermal", &evaluation.flux.epithermal_budget);
+    if let Some(fast) = &evaluation.fast {
+        budget("fast", &fast.budget);
+    }
 
     println!("\n{HEADING}Monitors{HEADING:#}");
     for (i, monitor) in evaluation.monitors.iter().enumerate() {
@@ -54,11 +62,12 @@ fn print(evaluation: &Evaluation) {
     );
     for point in &curve.points {
         println!(
-            "  {:7.1} keV  {:.5}  {:+.2} % from the curve, ± {:.2} %",
+            "  {:7.1} keV  {:.5}  {:+.2} % from the curve, ± {:.2} %{}",
             point.energy_kev,
             point.efficiency,
             100.0 * point.deviation,
-            100.0 * point.deviation_sigma
+            100.0 * point.deviation_sigma,
+            kept(point.coincidence.as_ref())
         );
     }
 }
@@ -70,7 +79,14 @@ fn flux(flux: &FluxReport) {
     println!("  alpha       {}", figure(&flux.alpha));
 }
 
-fn fast(monitors: &[MonitorReport]) {
+/// The share of the counts that stays in a peak, where it is known.
+fn kept(coincidence: Option<&Uncertain>) -> String {
+    coincidence.map_or(String::new(), |kept| {
+        format!(", {:.1} % kept in the peak", 100.0 * kept.value)
+    })
+}
+
+fn fission(monitors: &[MonitorReport]) {
     let fast: Vec<_> = monitors
         .iter()
         .filter_map(|m| Some((&m.target, m.fast.as_ref()?)))
@@ -78,12 +94,33 @@ fn fast(monitors: &[MonitorReport]) {
     if fast.is_empty() {
         return;
     }
-    println!("\n{HEADING}Fast flux of fission neutrons{HEADING:#}");
+    println!("\n{HEADING}Fast flux if every neutron came straight from fission{HEADING:#}");
+    let width = fast.iter().map(|(target, _)| target.len()).max();
+    let width = width.unwrap_or_default();
     for (target, fast) in fast {
+        let median = fast
+            .median_mev
+            .map_or(String::new(), |mev| format!(", half above {mev:.1} MeV"));
+        println!("  {target:width$}  {} /cm² s{median}", figure(&fast.flux));
+    }
+}
+
+fn spectrum(fast: &FastSpectrum) {
+    let fit = fast
+        .reduced_chi_squared
+        .map_or(String::new(), |chi| format!(" reduced χ² {chi:.1}"));
+    println!("\n{HEADING}Fast flux{HEADING:#}{fit}");
+    println!(
+        "  above {:.0} MeV  {} /cm² s",
+        fast.above_mev,
+        figure(&fast.flux)
+    );
+    for group in &fast.groups {
         println!(
-            "  {target:12}{} /cm² s, half above {:.1} MeV",
-            figure(&fast.flux),
-            fast.median_mev
+            "  {:4} to {:4} MeV  {} /cm² s",
+            group.low_mev,
+            group.high_mev,
+            figure(&group.flux)
         );
     }
 }
@@ -106,11 +143,12 @@ fn print_monitor(monitor: &MonitorReport, residual: Option<f64>) {
             format!(" in {} to {}", summed.region.first, summed.region.last)
         });
         println!(
-            "    {:.1} keV  {:.0} ± {:.0} counts{channels}, {} Bq",
+            "    {:.1} keV  {:.0} ± {:.0} counts{channels}, {} Bq{}",
             line.energy_kev,
             line.peak.net,
             line.peak.net_sigma,
-            figure(&line.activity)
+            figure(&line.activity),
+            kept(line.coincidence.as_ref())
         );
     }
     println!("    activity at the end  {} Bq", figure(&monitor.activity));

@@ -43,6 +43,21 @@ pub fn estimator(design: &[Vec<f64>], variances: &[f64]) -> Option<Vec<Vec<f64>>
     )
 }
 
+/// None when the matrix has no inverse.
+pub fn inverse(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
+    let size = matrix.len();
+    let mut rows: Vec<Vec<f64>> = matrix
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let identity = (0..size).map(|k| if i == k { 1.0 } else { 0.0 });
+            row.iter().copied().chain(identity).collect()
+        })
+        .collect();
+    eliminate(&mut rows)?;
+    Some(rows.into_iter().map(|row| row[size..].to_vec()).collect())
+}
+
 /// Gauss-Jordan elimination that leaves the identity on the left.
 fn eliminate(rows: &mut [Vec<f64>]) -> Option<()> {
     const SINGULAR: f64 = 1e-10;

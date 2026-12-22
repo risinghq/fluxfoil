@@ -36,6 +36,8 @@ export interface Summed {
 export interface Line {
   energy_kev: number
   peak: Peak
+  /** The share of its counts that summing leaves in the peak. Null without a crystal. */
+  coincidence: Uncertain | null
 }
 
 export interface Monitor {
@@ -53,8 +55,25 @@ export interface Monitor {
 
 export interface FastFlux {
   flux: Uncertain
-  /** Half of the reactions happen above this energy. */
-  median_mev: number
+  /** Half of the reactions happen above this energy. Null when nobody gave it. */
+  median_mev: number | null
+}
+
+/** The spectrum that the monitors of fast neutrons agree on. */
+export interface FastSpectrum {
+  /** Of the neutrons above `above_mev`. */
+  flux: Uncertain
+  above_mev: number
+  budget: Share[]
+  groups: Group[]
+}
+
+export interface Group {
+  low_mev: number
+  high_mev: number
+  flux: Uncertain
+  /** What a fission spectrum of the same size has here. */
+  fission: number
 }
 
 export interface FittedPoint extends Line {
@@ -74,6 +93,8 @@ export interface Evaluation {
   name: string
   flux: Flux
   alternatives: Flux[]
+  /** Null without a cross section by energy. */
+  fast: FastSpectrum | null
   monitors: Monitor[]
   efficiency: Efficiency
   warnings: string[]

@@ -2,7 +2,7 @@ import { createSignal, For, Match, Show, Switch } from 'solid-js'
 import { type CountFile, LANDMARKS } from '../engine'
 import { CountingOptions, Input, Measured, ProblemText, Select, Started } from '../fields'
 import { type Mark, SpectrumFigure } from '../figures/spectrum'
-import type { Calibration } from '../measurement'
+import { type Calibration, type Crystal, usesCrystal } from '../measurement'
 import { parse } from '../number'
 import { change, measurement, opened, scale } from '../session'
 import { StepPage } from '../step'
@@ -73,6 +73,7 @@ export function DetectorPage() {
           onValue={(value) => set('started', value)}
         />
       </div>
+      <CrystalFields />
       <CountingOptions id="calibration" of={calibration()} onValue={set}>
         <Input
           id="degree"
@@ -84,6 +85,71 @@ export function DetectorPage() {
         />
       </CountingOptions>
     </StepPage>
+  )
+}
+
+/** What the correction for coincidence summing needs. */
+function CrystalFields() {
+  const crystal = () => measurement.crystal
+  const set = (key: keyof Crystal, value: string) => change((m) => void (m.crystal[key] = value))
+  return (
+    <details class="more" open={usesCrystal(crystal())}>
+      <summary>Coincidence summing</summary>
+      <div class="fields">
+        <p>
+          Two photons of one decay can arrive together, and then neither counts in its peak. Close
+          to the detector this costs several percent. To correct for it, give the size of the
+          germanium crystal, which the data sheet of the detector states.
+        </p>
+        <div class="pair">
+          <Input
+            id="crystal-diameter"
+            label="Crystal diameter"
+            kind="number"
+            unit="mm"
+            value={crystal().diameter}
+            onValue={(value) => set('diameter', value)}
+          />
+          <Input
+            id="crystal-length"
+            label="Crystal length"
+            kind="number"
+            unit="mm"
+            value={crystal().length}
+            onValue={(value) => set('length', value)}
+          />
+        </div>
+        <Input
+          id="crystal-distance"
+          label="From the source to the crystal"
+          hint="Add the gap between the end cap and the crystal, often about 5 mm, to the distance from the source to the end cap."
+          kind="number"
+          unit="mm"
+          value={crystal().distance}
+          onValue={(value) => set('distance', value)}
+        />
+        <div class="pair">
+          <Input
+            id="crystal-deadLayer"
+            label="Dead layer in front"
+            hint="Empty: 0.7. Near 0 for an n-type crystal."
+            kind="number"
+            unit="mm"
+            value={crystal().deadLayer}
+            onValue={(value) => set('deadLayer', value)}
+          />
+          <Input
+            id="crystal-window"
+            label="Aluminium window"
+            hint="Empty: 1"
+            kind="number"
+            unit="mm"
+            value={crystal().window}
+            onValue={(value) => set('window', value)}
+          />
+        </div>
+      </div>
+    </details>
   )
 }
 

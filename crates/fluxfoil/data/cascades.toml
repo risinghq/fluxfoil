@@ -1,0 +1,587 @@
+# Written by tools/cascades.py from ENSDF through IAEA LiveChart. Do not edit.
+
+[In-115m]
+levels = [
+  { kev = 336.244, fed = 0.9515, gammas = [
+    { kev = 336.241, share = 1, conversion = 1.07 },
+  ] },
+  { kev = 497.37, fed = 0.0004738, gammas = [
+    { kev = 497.37, share = 1, conversion = 0.00805 },
+  ] },
+]
+
+[Eu-152]
+levels = [
+  { kev = 344.279, fed = 0.08219, gammas = [
+    { kev = 344.2785, share = 1, conversion = 0.0397 },
+  ] },
+  { kev = 615.415, fed = 0, gammas = [
+    { kev = 271.08, share = 1, conversion = 0.0827, to = 0 },
+  ] },
+  { kev = 755.396, fed = 0.009019, gammas = [
+    { kev = 411.1165, share = 1, conversion = 0.0238, to = 0 },
+  ] },
+  { kev = 930.546, fed = 0.002846, gammas = [
+    { kev = 174.8, share = 0.00239, conversion = 0, to = 2 },
+    { kev = 315.1, share = 0.072683, conversion = 0.0518, to = 1 },
+    { kev = 586.2648, share = 0.79827, conversion = 0.013, to = 0 },
+    { kev = 930.59, share = 0.12666, conversion = 0.0032 },
+  ] },
+  { kev = 1047.81, fed = 0, gammas = [
+    { kev = 703.55, share = 1, conversion = 0, to = 0 },
+  ] },
+  { kev = 1109.2, fed = 0.002641, gammas = [
+    { kev = 354.16, share = 0.0024575, conversion = 0, to = 2 },
+    { kev = 493.78, share = 0.025449, conversion = 0.0144, to = 1 },
+    { kev = 764.88, share = 0.4872, conversion = 0.007, to = 0 },
+    { kev = 1109.18, share = 0.48489, conversion = 0.00222 },
+  ] },
+  { kev = 1123.19, fed = 0.1377, gammas = [
+    { kev = 192.6, share = 0.00051719, conversion = 0.0502, to = 3 },
+    { kev = 367.7891, share = 0.062718, conversion = 0.00964, to = 2 },
+    { kev = 778.9045, share = 0.93676, conversion = 0.00184, to = 0 },
+  ] },
+  { kev = 1282.24, fed = 0.0002379, gammas = [
+    { kev = 172.1, share = 0.024746, conversion = 0.369, to = 5 },
+    { kev = 351.66, share = 0.46222, conversion = 0.0373, to = 3 },
+    { kev = 526.88, share = 0.51303, conversion = 0.017, to = 2 },
+  ] },
+  { kev = 1314.64, fed = 0, gammas = [
+    { kev = 970.22, share = 0.3872, conversion = 0.00121, to = 0 },
+    { kev = 1314.6, share = 0.6128, conversion = 0.000773 },
+  ] },
+  { kev = 1318.46, fed = 0.00019, gammas = [
+    { kev = 195.22, share = 0.086747, conversion = 0.0484, to = 6 },
+    { kev = 209.3, share = 0.0068615, conversion = 0, to = 5 },
+    { kev = 387.9, share = 0.1215, conversion = 0.038, to = 3 },
+    { kev = 563.1, share = 0.012109, conversion = 0, to = 2 },
+    { kev = 703.01, share = 0.15835, conversion = 0.00599, to = 1 },
+    { kev = 974.09, share = 0.55106, conversion = 0.0039, to = 0 },
+    { kev = 1318.38, share = 0.063368, conversion = 0 },
+  ] },
+  { kev = 1434.02, fed = 0.0244, gammas = [
+    { kev = 324.83, share = 0.029628, conversion = 0.062, to = 5 },
+    { kev = 503.467, share = 0.063288, conversion = 0.0137, to = 3 },
+    { kev = 678.623, share = 0.19509, conversion = 0.0068, to = 2 },
+    { kev = 1089.737, share = 0.712, conversion = 0.00231, to = 0 },
+  ] },
+  { kev = 1550.17, fed = 0.0004584, gammas = [
+    { kev = 440.86, share = 0.13789, conversion = 0.0196, to = 5 },
+    { kev = 794.78, share = 0.578, conversion = 0.0075, to = 2 },
+    { kev = 1206.09, share = 0.28411, conversion = 0.00188, to = 0 },
+  ] },
+  { kev = 1605.6, fed = 0.001073, gammas = [
+    { kev = 287.1, share = 0.0075485, conversion = 0, to = 9 },
+    { kev = 482.4, share = 0.021918, conversion = 0.00511, to = 6 },
+    { kev = 496.4, share = 0.055892, conversion = 0.02, to = 5 },
+    { kev = 557.8, share = 0.02731, conversion = 0.0105, to = 4 },
+    { kev = 675.0, share = 0.19999, conversion = 0.0075, to = 3 },
+    { kev = 850.1, share = 0.0071757, conversion = 0, to = 2 },
+    { kev = 990.18, share = 0.29344, conversion = 0.00281, to = 1 },
+    { kev = 1261.35, share = 0.31302, conversion = 0.00265, to = 0 },
+    { kev = 1605.62, share = 0.073709, conversion = 0.00119 },
+  ] },
+  { kev = 1643.42, fed = 0.01835, gammas = [
+    { kev = 209.41, share = 0.00068016, conversion = 0.0402, to = 10 },
+    { kev = 324.914, share = 0.0027081, conversion = 0, to = 9 },
+    { kev = 328.764, share = 0.0018853, conversion = 0, to = 8 },
+    { kev = 520.24, share = 0.029621, conversion = 0.018, to = 6 },
+    { kev = 534.25, share = 0.022432, conversion = 0.00407, to = 5 },
+    { kev = 712.83, share = 0.052152, conversion = 0.0022, to = 3 },
+    { kev = 1299.142, share = 0.89052, conversion = 0.000788, to = 0 },
+  ] },
+  { kev = 1692.4, fed = 0.0002004, gammas = [
+    { kev = 937.05, share = 0.13532, conversion = 0.0043, to = 2 },
+    { kev = 1348.1, share = 0.86468, conversion = 0.00154, to = 0 },
+  ] },
+  { kev = 121.782, fed = 0.01383, positrons = 0.00023, gammas = [
+    { kev = 121.7817, share = 1, conversion = 1.16 },
+  ] },
+  { kev = 366.479, fed = 0.008231, positrons = 2.6e-05, gammas = [
+    { kev = 244.6974, share = 1, conversion = 0.107, to = 15 },
+  ] },
+  { kev = 684.69, fed = 0, gammas = [
+    { kev = 562.98, share = 1, conversion = 0.00941, to = 15 },
+  ] },
+  { kev = 706.91, fed = 0, gammas = [
+    { kev = 340.46, share = 1, conversion = 0.0382, to = 16 },
+  ] },
+  { kev = 810.453, fed = 0.01199, gammas = [
+    { kev = 125.68, share = 0.006848, conversion = 1.03, to = 17 },
+    { kev = 444.01, share = 0.19914, conversion = 0.0177, to = 16 },
+    { kev = 688.67, share = 0.58505, conversion = 0.0409, to = 15 },
+    { kev = 810.451, share = 0.20896, conversion = 0.00393 },
+  ] },
+  { kev = 963.363, fed = 2.459e-05, gammas = [
+    { kev = 841.574, share = 0.54554, conversion = 0.00144, to = 15 },
+    { kev = 963.367, share = 0.45446, conversion = 0.00111 },
+  ] },
+  { kev = 1022.97, fed = 0.002331, gammas = [
+    { kev = 212.43, share = 0.088836, conversion = 0.171, to = 19 },
+    { kev = 316.13, share = 0.038798, conversion = 0.0478, to = 18 },
+    { kev = 656.489, share = 0.5583, conversion = 0.0568, to = 16 },
+    { kev = 901.19, share = 0.31406, conversion = 0.00311, to = 15 },
+  ] },
+  { kev = 1041.12, fed = 0.0006348, gammas = [
+    { kev = 674.64, share = 0.28763, conversion = 0.00225, to = 16 },
+    { kev = 919.337, share = 0.71237, conversion = 0.00121, to = 15 },
+  ] },
+  { kev = 1082.82, fed = 4.87e-05, gammas = [
+    { kev = 118.97, share = 0.057797, conversion = 0, to = 20 },
+    { kev = 272.41, share = 0.069793, conversion = 0, to = 19 },
+    { kev = 961.08, share = 0.87241, conversion = 0, to = 15 },
+  ] },
+  { kev = 1085.84, fed = 0.2152, gammas = [
+    { kev = 275.42, share = 0.0015263, conversion = 0.102, to = 19 },
+    { kev = 401.29, share = 2.563e-05, conversion = 0, to = 17 },
+    { kev = 719.346, share = 0.010064, conversion = 0.00517, to = 16 },
+    { kev = 964.057, share = 0.58266, conversion = 0.00271, to = 15 },
+    { kev = 1085.837, share = 0.40572, conversion = 0.00209 },
+  ] },
+  { kev = 1221.67, fed = 9e-07, gammas = [
+    { kev = 514.78, share = 0.17917, conversion = 0, to = 18 },
+    { kev = 855.21, share = 0.82083, conversion = 0, to = 16 },
+  ] },
+  { kev = 1233.86, fed = 0.1739, gammas = [
+    { kev = 148.0, share = 0.0017888, conversion = 0.569, to = 24 },
+    { kev = 210.95, share = 0.00021133, conversion = 0, to = 21 },
+    { kev = 423.45, share = 0.00017021, conversion = 0.027, to = 19 },
+    { kev = 867.38, share = 0.23606, conversion = 0.00343, to = 16 },
+    { kev = 1112.076, share = 0.76177, conversion = 0.00201, to = 15 },
+  ] },
+  { kev = 1292.75, fed = 0.006269, gammas = [
+    { kev = 207.03, share = 0.0017675, conversion = 0, to = 24 },
+    { kev = 209.97, share = 0.0066669, conversion = 0, to = 23 },
+    { kev = 251.633, share = 0.10959, conversion = 0.055, to = 22 },
+    { kev = 269.84, share = 0.013041, conversion = 0.0784, to = 21 },
+    { kev = 329.41, share = 0.19025, conversion = 0.0116, to = 20 },
+    { kev = 482.33, share = 0.04067, conversion = 0.062, to = 19 },
+    { kev = 608.06, share = 0.00041862, conversion = 0, to = 17 },
+    { kev = 926.31, share = 0.42295, conversion = 0.00293, to = 16 },
+    { kev = 1170.97, share = 0.057809, conversion = 0.0023, to = 15 },
+    { kev = 1292.78, share = 0.15683, conversion = 0.00149 },
+  ] },
+  { kev = 1371.72, fed = 0.008669, gammas = [
+    { kev = 137.56, share = 0.00083845, conversion = 0, to = 26 },
+    { kev = 150.13, share = 0.0010197, conversion = 0, to = 25 },
+    { kev = 285.98, share = 0.011829, conversion = 0.0653, to = 24 },
+    { kev = 330.58, share = 0.010659, conversion = 0.0115, to = 22 },
+    { kev = 348.752, share = 0.0019262, conversion = 0, to = 21 },
+    { kev = 561.26, share = 0.0016128, conversion = 0.00949, to = 19 },
+    { kev = 664.77, share = 0.011287, conversion = 0.00623, to = 18 },
+    { kev = 1005.27, share = 0.74861, conversion = 0.00259, to = 16 },
+    { kev = 1249.94, share = 0.21222, conversion = 0.00159, to = 15 },
+  ] },
+  { kev = 1529.8, fed = 0.2482, gammas = [
+    { kev = 237.1, share = 0.00025494, conversion = 0, to = 27 },
+    { kev = 295.9387, share = 0.017991, conversion = 0.0152, to = 26 },
+    { kev = 443.9606, share = 0.11454, conversion = 0.00598, to = 24 },
+    { kev = 488.6792, share = 0.016906, conversion = 0.0139, to = 22 },
+    { kev = 566.438, share = 0.0053467, conversion = 0.0134, to = 20 },
+    { kev = 719.36, share = 0.0038336, conversion = 0.00197, to = 19 },
+    { kev = 1408.013, share = 0.84113, conversion = 0.000707, to = 15 },
+  ] },
+  { kev = 1579.43, fed = 0.02076, gammas = [
+    { kev = 207.64, share = 0.0036504, conversion = 0.0382, to = 28 },
+    { kev = 286.5, share = 0.00067432, conversion = 0, to = 27 },
+    { kev = 345.54, share = 0.0047202, conversion = 0, to = 26 },
+    { kev = 493.54, share = 0.014659, conversion = 0.00444, to = 24 },
+    { kev = 538.29, share = 0.0021001, conversion = 0.014, to = 22 },
+    { kev = 556.48, share = 0.0085543, conversion = 0.0034, to = 21 },
+    { kev = 616.05, share = 0.0044645, conversion = 0.0075, to = 20 },
+    { kev = 768.96, share = 0.039564, conversion = 0.00172, to = 19 },
+    { kev = 1212.948, share = 0.68206, conversion = 0.000756, to = 16 },
+    { kev = 1457.643, share = 0.23955, conversion = 0.000703, to = 15 },
+  ] },
+  { kev = 1612.88, fed = 0.0002114, gammas = [
+    { kev = 241.0, share = 0.017612, conversion = 0, to = 28 },
+    { kev = 320.1, share = 0.09698, conversion = 0, to = 27 },
+    { kev = 378.15, share = 0.011354, conversion = 0, to = 26 },
+    { kev = 391.19, share = 0.066703, conversion = 0, to = 25 },
+    { kev = 527.1, share = 0.0088039, conversion = 0, to = 24 },
+    { kev = 571.83, share = 0.21004, conversion = 0, to = 22 },
+    { kev = 589.83, share = 0.061499, conversion = 0, to = 21 },
+    { kev = 802.0, share = 0.019396, conversion = 0, to = 19 },
+    { kev = 906.06, share = 0.43523, conversion = 0, to = 18 },
+    { kev = 1246.34, share = 0.043996, conversion = 0, to = 16 },
+    { kev = 1491.4, share = 0.028384, conversion = 0, to = 15 },
+  ] },
+  { kev = 1649.83, fed = 0.009299, gammas = [
+    { kev = 357.26, share = 0.0066223, conversion = 0.00953, to = 27 },
+    { kev = 416.02, share = 0.11777, conversion = 0.0066, to = 26 },
+    { kev = 563.986, share = 0.53299, conversion = 0.0033, to = 24 },
+    { kev = 609.23, share = 0.001312, conversion = 0, to = 22 },
+    { kev = 686.6, share = 0.022, conversion = 0.0078, to = 20 },
+    { kev = 839.36, share = 0.019062, conversion = 0.00144, to = 19 },
+    { kev = 1528.1, share = 0.30024, conversion = 0.000715, to = 15 },
+  ] },
+  { kev = 1682.07, fed = 3.64e-05, gammas = [
+    { kev = 1315.58, share = 1, conversion = 0, to = 16 },
+  ] },
+  { kev = 1730.21, fed = 0.0005391, gammas = [
+    { kev = 358.48, share = 0.030609, conversion = 0, to = 28 },
+    { kev = 496.56, share = 0.10807, conversion = 0.00438, to = 26 },
+    { kev = 644.39, share = 0.12274, conversion = 0.00248, to = 24 },
+    { kev = 707.16, share = 0.026342, conversion = 0, to = 21 },
+    { kev = 766.38, share = 0.0128, conversion = 0, to = 20 },
+    { kev = 919.74, share = 0.12058, conversion = 0, to = 19 },
+    { kev = 1363.78, share = 0.47861, conversion = 0, to = 16 },
+    { kev = 1608.36, share = 0.10025, conversion = 0.000735, to = 15 },
+  ] },
+  { kev = 1757, fed = 0.0005283, gammas = [
+    { kev = 385.61, share = 0.10882, conversion = 0.034, to = 28 },
+    { kev = 464.28, share = 0.0085181, conversion = 0, to = 27 },
+    { kev = 523.13, share = 0.29396, conversion = 0.015, to = 26 },
+    { kev = 671.155, share = 0.4543, conversion = 0, to = 24 },
+    { kev = 734.14, share = 0.017036, conversion = 0, to = 21 },
+    { kev = 947.15, share = 0.020633, conversion = 0, to = 19 },
+    { kev = 1050.1, share = 0.01325, conversion = 0, to = 18 },
+    { kev = 1390.5, share = 0.080449, conversion = 0, to = 16 },
+    { kev = 1635.38, share = 0.0030287, conversion = 0, to = 15 },
+  ] },
+  { kev = 1769.13, fed = 0.000873, gammas = [
+    { kev = 239.33, share = 0.062519, conversion = 0.0263, to = 29 },
+    { kev = 397.75, share = 0.0042383, conversion = 0, to = 28 },
+    { kev = 476.42, share = 0.019473, conversion = 0, to = 27 },
+    { kev = 535.44, share = 0.019817, conversion = 0, to = 26 },
+    { kev = 683.25, share = 0.053838, conversion = 0, to = 24 },
+    { kev = 728.04, share = 0.12739, conversion = 0.00192, to = 22 },
+    { kev = 805.71, share = 0.17439, conversion = 0.00156, to = 20 },
+    { kev = 958.63, share = 0.22645, conversion = 0.0035, to = 19 },
+    { kev = 1084.38, share = 0.12142, conversion = 0, to = 17 },
+    { kev = 1647.44, share = 0.083718, conversion = 0.00117, to = 15 },
+    { kev = 1769.09, share = 0.10675, conversion = 0.000989 },
+  ] },
+  { kev = 1776.56, fed = 8.71e-05, gammas = [
+    { kev = 735.43, share = 0.50631, conversion = 0, to = 22 },
+    { kev = 813.21, share = 0.49369, conversion = 0, to = 20 },
+  ] },
+  { kev = 1779.12, fed = 0.0001232, gammas = [
+    { kev = 756.16, share = 0.35714, conversion = 0, to = 21 },
+    { kev = 968.65, share = 0.64286, conversion = 0, to = 19 },
+  ] },
+  { kev = 1822.03, fed = 4.9e-05, gammas = [
+    { kev = 588.6, share = 0.4898, conversion = 0, to = 26 },
+    { kev = 1455.1, share = 0.5102, conversion = 0, to = 16 },
+  ] },
+]
+
+[Au-198]
+levels = [
+  { kev = 411.803, fed = 0.9899, gammas = [
+    { kev = 411.80205, share = 1, conversion = 0.0439 },
+  ] },
+  { kev = 1087.69, fed = 0.009864, gammas = [
+    { kev = 675.8836, share = 0.83806, conversion = 0.0267, to = 0 },
+    { kev = 1087.6842, share = 0.16194, conversion = 0.00512 },
+  ] },
+]
+
+[Na-24]
+levels = [
+  { kev = 1368.67, fed = 0.0006005, gammas = [
+    { kev = 1368.625, share = 1, conversion = 1.3e-05 },
+  ] },
+  { kev = 4122.84, fed = 0.9987, gammas = [
+    { kev = 2754.008, share = 1, conversion = 0, to = 0 },
+  ] },
+  { kev = 4238.38, fed = 0, gammas = [
+    { kev = 2871.0, share = 0.22936, conversion = 0, to = 0 },
+    { kev = 4238.9, share = 0.77064, conversion = 0 },
+  ] },
+  { kev = 5235.21, fed = 0.000701, gammas = [
+    { kev = 996.83, share = 0.029957, conversion = 0, to = 2 },
+    { kev = 3866.15, share = 0.97004, conversion = 0, to = 0 },
+  ] },
+]
+
+[Mg-27]
+levels = [
+  { kev = 843.76, fed = 0.7094, gammas = [
+    { kev = 843.76, share = 1, conversion = 0 },
+  ] },
+  { kev = 1014.56, fed = 0.2906, gammas = [
+    { kev = 170.82, share = 0.029594, conversion = 0, to = 0 },
+    { kev = 1014.52, share = 0.97041, conversion = 0 },
+  ] },
+]
+
+[Al-28]
+levels = [
+  { kev = 1778.99, fed = 1, gammas = [
+    { kev = 1778.987, share = 1, conversion = 0 },
+  ] },
+]
+
+[Sc-46]
+levels = [
+  { kev = 889.286, fed = 0.00014, gammas = [
+    { kev = 889.277, share = 1, conversion = 0.00017 },
+  ] },
+  { kev = 2009.85, fed = 0.9999, gammas = [
+    { kev = 1120.545, share = 1, conversion = 0, to = 0 },
+    { kev = 2010.0, share = 1.3002e-07, conversion = 0 },
+  ] },
+]
+
+[Sc-47]
+levels = [
+  { kev = 159.381, fed = 0.6861, gammas = [
+    { kev = 159.381, share = 1, conversion = 0.0045 },
+  ] },
+]
+
+[Sc-48]
+levels = [
+  { kev = 983.536, fed = 5.5e-05, gammas = [
+    { kev = 983.526, share = 1, conversion = 0.000124 },
+  ] },
+  { kev = 2295.67, fed = 0.001164, gammas = [
+    { kev = 1312.12, share = 1, conversion = 6.9e-05, to = 0 },
+  ] },
+  { kev = 3333.21, fed = 0.9001, gammas = [
+    { kev = 1037.522, share = 1, conversion = 0.000106, to = 1 },
+  ] },
+  { kev = 3508.57, fed = 0.09884, gammas = [
+    { kev = 175.361, share = 0.75918, conversion = 0.00449, to = 2 },
+    { kev = 1212.88, share = 0.24082, conversion = 8.83e-05, to = 1 },
+  ] },
+]
+
+[Mn-54]
+levels = [
+  { kev = 834.848, fed = 1, gammas = [
+    { kev = 834.848, share = 1, conversion = 0.00024 },
+  ] },
+]
+
+[Mn-56]
+levels = [
+  { kev = 846.776, fed = 0.5665, gammas = [
+    { kev = 846.7638, share = 1, conversion = 0 },
+  ] },
+  { kev = 2085.06, fed = 0, gammas = [
+    { kev = 1238.2736, share = 1, conversion = 0, to = 0 },
+  ] },
+  { kev = 2657.55, fed = 0.2753, gammas = [
+    { kev = 1810.726, share = 0.97656, conversion = 0, to = 0 },
+    { kev = 2657.56, share = 0.023445, conversion = 0 },
+  ] },
+  { kev = 2959.93, fed = 0.1454, gammas = [
+    { kev = 2113.092, share = 0.97893, conversion = 0, to = 0 },
+    { kev = 2959.92, share = 0.021074, conversion = 0 },
+  ] },
+  { kev = 3122.91, fed = 0.0003954, gammas = [
+    { kev = 1037.8333, share = 1, conversion = 0, to = 1 },
+  ] },
+  { kev = 3369.91, fed = 0.01186, gammas = [
+    { kev = 2523.06, share = 0.85833, conversion = 0, to = 0 },
+    { kev = 3369.81, share = 0.14167, conversion = 0 },
+  ] },
+  { kev = 3445.28, fed = 0.0001977, gammas = [
+    { kev = 2598.438, share = 1, conversion = 0, to = 0 },
+  ] },
+]
+
+[Co-58]
+levels = [
+  { kev = 810.767, fed = 0.988, positrons = 0.149, gammas = [
+    { kev = 810.7593, share = 1, conversion = 0.000332 },
+  ] },
+  { kev = 1674.74, fed = 0.01204, gammas = [
+    { kev = 863.951, share = 0.57031, conversion = 0.000233, to = 0 },
+    { kev = 1674.725, share = 0.42969, conversion = 0 },
+  ] },
+]
+
+[Co-60]
+levels = [
+  { kev = 1332.51, fed = 0.001241, gammas = [
+    { kev = 1332.492, share = 1, conversion = 0.000162 },
+  ] },
+  { kev = 2158.61, fed = 1.261e-05, gammas = [
+    { kev = 826.1, share = 0.86362, conversion = 0.000337, to = 0 },
+    { kev = 2158.57, share = 0.13638, conversion = 0.000439 },
+  ] },
+  { kev = 2505.75, fed = 0.9987, gammas = [
+    { kev = 347.14, share = 7.5512e-05, conversion = 0.00557, to = 1 },
+    { kev = 1173.228, share = 0.99992, conversion = 0.000172, to = 0 },
+    { kev = 2505.692, share = 2.0027e-08, conversion = 8.63e-05 },
+  ] },
+]
+
+[Cu-64]
+levels = [
+  { kev = 1345.79, fed = 0.004721, gammas = [
+    { kev = 1345.77, share = 1, conversion = 0.000163 },
+  ] },
+]
+
+[Cu-66]
+levels = [
+  { kev = 1039.21, fed = 0.09009, gammas = [
+    { kev = 1039.2, share = 1, conversion = 0.000269 },
+  ] },
+  { kev = 1872.2, fed = 0.002202, gammas = [
+    { kev = 833.0, share = 0.9979, conversion = 0.000434, to = 0 },
+    { kev = 1872.2, share = 0.0020962, conversion = 0.000328 },
+  ] },
+  { kev = 2371.7, fed = 3.693e-05, gammas = [
+    { kev = 1332.5, share = 1, conversion = 0.00019, to = 0 },
+  ] },
+]
+
+[Nb-92m]
+levels = [
+  { kev = 934.48, fed = 0.9743, gammas = [
+    { kev = 934.44, share = 1, conversion = 0.000786 },
+  ] },
+  { kev = 1383, fed = 3.291e-05, gammas = [
+    { kev = 449.0, share = 1, conversion = 0.00581, to = 0 },
+  ] },
+  { kev = 1495, fed = 4.475e-05, gammas = [
+    { kev = 561.0, share = 1, conversion = 0.00299, to = 0 },
+  ] },
+  { kev = 1847.22, fed = 0.02639, gammas = [
+    { kev = 912.6, share = 0.67678, conversion = 0.000819, to = 0 },
+    { kev = 1847.5, share = 0.32322, conversion = 0.000422 },
+  ] },
+  { kev = 2066.66, fed = 5.158e-05, gammas = [
+    { kev = 1132.17, share = 1, conversion = 0.00051, to = 0 },
+  ] },
+]
+
+[Zr-95]
+levels = [
+  { kev = 235.69, fed = 0.01023, gammas = [
+    { kev = 235.69, share = 1, conversion = 2.79 },
+  ] },
+  { kev = 724.195, fed = 0.4434, gammas = [
+    { kev = 724.192, share = 1, conversion = 0.00157 },
+  ] },
+  { kev = 756.728, fed = 0.5446, gammas = [
+    { kev = 756.725, share = 1, conversion = 0.00142 },
+  ] },
+]
+
+[Zr-97]
+levels = [
+  { kev = 743.35, fed = 0.9504, gammas = [
+    { kev = 743.36, share = 1, conversion = 0.021 },
+  ] },
+  { kev = 1147.96, fed = 0, gammas = [
+    { kev = 1147.97, share = 1, conversion = 0.000547 },
+  ] },
+  { kev = 1251.01, fed = 0.03805, gammas = [
+    { kev = 507.64, share = 1, conversion = 0 },
+  ] },
+  { kev = 1276.09, fed = 0.001154, gammas = [
+    { kev = 1276.07, share = 1, conversion = 0 },
+  ] },
+  { kev = 1433.92, fed = 0, gammas = [
+    { kev = 182.9, share = 0.14719, conversion = 0, to = 2 },
+    { kev = 690.52, share = 0.85281, conversion = 0 },
+  ] },
+  { kev = 1548.36, fed = 0.003584, gammas = [
+    { kev = 272.4, share = 0.42808, conversion = 0, to = 3 },
+    { kev = 297.2, share = 0.12158, conversion = 0, to = 2 },
+    { kev = 400.42, share = 0.45034, conversion = 0, to = 1 },
+  ] },
+  { kev = 1652.82, fed = 0.001024, gammas = [
+    { kev = 218.9, share = 1, conversion = 0, to = 4 },
+  ] },
+  { kev = 1750.43, fed = 0.004558, gammas = [
+    { kev = 202.5, share = 0.011214, conversion = 0, to = 5 },
+    { kev = 473.5, share = 0.02894, conversion = 0, to = 3 },
+    { kev = 602.37, share = 0.5366, conversion = 0.00228, to = 1 },
+    { kev = 1750.24, share = 0.42324, conversion = 0 },
+  ] },
+  { kev = 1764.42, fed = 0.01772, gammas = [
+    { kev = 111.6, share = 0.036765, conversion = 0, to = 6 },
+    { kev = 330.43, share = 0.080882, conversion = 0, to = 4 },
+    { kev = 513.41, share = 0.30987, conversion = 0, to = 2 },
+    { kev = 1021.2, share = 0.57248, conversion = 0 },
+  ] },
+  { kev = 1851.71, fed = 0.003583, gammas = [
+    { kev = 305.1, share = 0.018163, conversion = 0, to = 5 },
+    { kev = 600.6, share = 0.12108, conversion = 0, to = 2 },
+    { kev = 703.76, share = 0.66096, conversion = 0.0016, to = 1 },
+    { kev = 1851.61, share = 0.19979, conversion = 0 },
+  ] },
+  { kev = 1958.4, fed = 0.0003165, gammas = [
+    { kev = 707.4, share = 1, conversion = 0, to = 2 },
+  ] },
+  { kev = 2105.91, fed = 0.04945, gammas = [
+    { kev = 254.17, share = 0.23849, conversion = 0.03, to = 9 },
+    { kev = 355.4, share = 0.42822, conversion = 0.011, to = 7 },
+    { kev = 558.0, share = 0.0056474, conversion = 0, to = 5 },
+    { kev = 829.79, share = 0.04838, conversion = 0, to = 3 },
+    { kev = 854.89, share = 0.072129, conversion = 0.000421, to = 2 },
+    { kev = 1362.68, share = 0.20714, conversion = 0.000322 },
+  ] },
+  { kev = 2247.46, fed = 0.003789, gammas = [
+    { kev = 699.2, share = 0.26536, conversion = 0, to = 5 },
+    { kev = 971.34, share = 0.73464, conversion = 0, to = 3 },
+  ] },
+]
+
+[Mo-99]
+levels = [
+  { kev = 140.511, fed = 0, gammas = [
+    { kev = 140.511, share = 1, conversion = 0.113 },
+  ] },
+  { kev = 181.094, fed = 0, gammas = [
+    { kev = 40.58323, share = 0.41363, conversion = 3.72, to = 0 },
+    { kev = 181.068, share = 0.58637, conversion = 0.148 },
+  ] },
+  { kev = 509.125, fed = 0.01156, gammas = [
+    { kev = 366.421, share = 1, conversion = 0.00902 },
+  ] },
+  { kev = 534.44, fed = 0, gammas = [
+    { kev = 391.7, share = 1, conversion = 0 },
+  ] },
+  { kev = 671.5, fed = 0.0005323, gammas = [
+    { kev = 162.37, share = 0.18292, conversion = 0, to = 2 },
+    { kev = 528.788, share = 0.81708, conversion = 0.004 },
+  ] },
+  { kev = 761.95, fed = 0, gammas = [
+    { kev = 580.51, share = 0.14501, conversion = 0, to = 1 },
+    { kev = 621.771, share = 0.83659, conversion = 0, to = 0 },
+    { kev = 761.77, share = 0.018405, conversion = 0 },
+  ] },
+  { kev = 920.637, fed = 0.1657, gammas = [
+    { kev = 158.782, share = 0.0010605, conversion = 0, to = 5 },
+    { kev = 249.03, share = 0.00023566, conversion = 0, to = 4 },
+    { kev = 411.491, share = 0.00090811, conversion = 0.00255, to = 2 },
+    { kev = 739.5, share = 0.73769, conversion = 0.00171, to = 1 },
+    { kev = 777.921, share = 0.26011, conversion = 0.000585 },
+  ] },
+  { kev = 1004.08, fed = 0.001403, gammas = [
+    { kev = 242.29, share = 0.018456, conversion = 0.0105, to = 5 },
+    { kev = 469.63, share = 0.019134, conversion = 0, to = 3 },
+    { kev = 822.972, share = 0.95719, conversion = 0.000521, to = 1 },
+    { kev = 861.2, share = 0.0052183, conversion = 0 },
+  ] },
+  { kev = 1072.23, fed = 3.294e-05, gammas = [
+    { kev = 537.79, share = 1, conversion = 0, to = 3 },
+  ] },
+  { kev = 1129.12, fed = 0.0003762, gammas = [
+    { kev = 457.6, share = 0.21854, conversion = 0.0059, to = 4 },
+    { kev = 620.03, share = 0.74255, conversion = 0, to = 2 },
+    { kev = 986.44, share = 0.038911, conversion = 0 },
+  ] },
+  { kev = 1141.86, fed = 0.001113, gammas = [
+    { kev = 380.13, share = 0.09529, conversion = 0.0104, to = 5 },
+    { kev = 960.754, share = 0.85536, conversion = 0, to = 1 },
+    { kev = 1001.343, share = 0.049348, conversion = 0, to = 0 },
+  ] },
+  { kev = 1172.22, fed = 1.966e-05, gammas = [
+    { kev = 410.27, share = 1, conversion = 0.0073, to = 5 },
+  ] },
+  { kev = 1198.88, fed = 2.123e-05, gammas = [
+    { kev = 689.6, share = 0.20115, conversion = 0, to = 2 },
+    { kev = 1017.0, share = 0.28736, conversion = 0, to = 1 },
+    { kev = 1056.2, share = 0.51149, conversion = 0 },
+  ] },
+]
+

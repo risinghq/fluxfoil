@@ -8,7 +8,7 @@ use std::path::Path;
 
 use fluxfoil::peak::Peak;
 use fluxfoil::{Error, Evaluation, Irradiation, evaluate};
-use simulate::{ALPHA, EPITHERMAL, FAST, THERMAL, simulate};
+use simulate::{ALPHA, EPITHERMAL, FAST, THERMAL, efficiency, simulate};
 
 /// Bare monitors, so that no self-shielding is involved.
 const INPUT: &str = r#"
@@ -171,6 +171,64 @@ fn a_threshold_monitor_gives_the_fast_flux_and_leaves_the_others_alone() {
     let files = simulate(&covered, |count| count).unwrap();
     let error = evaluate(&covered, |name| Ok(files[name].clone().into_bytes())).unwrap_err();
     assert!(error.to_string().contains("cadmium"), "{error}");
+}
+
+/// A detector close enough to its source to lose counts to summing.
+const CRYSTAL: &str = r#"
+[detector.crystal]
+diameter_mm = 60
+length_mm = 60
+distance_mm = 60
+"#;
+
+#[test]
+fn a_crystal_undoes_coincidence_summing() {
+    let input = Irradiation::parse(&format!("{INPUT}{CRYSTAL}")).unwrap();
+    let files = simulate(&input, |count| count).unwrap();
+    let load = |name: &str| Ok(files[name].clone().into_bytes());
+    let corrected = evaluate(&input, load).unwrap();
+    assert_recovers(&corrected, SUMMATION);
+    let ignored = evaluate(&Irradiation::parse(INPUT).unwrap(), load).unwrap();
+
+    let worst = |evaluation: &Evaluation| {
+        let points = evaluation.efficiency.points.iter();
+        let off = points.map(|p| (p.efficiency / efficiency(p.energy_kev) - 1.0).abs());
+        off.fold(0.0, f64::max)
+    };
+    assert!(worst(&corrected) < 0.01, "{}", worst(&corrected));
+    assert!(worst(&ignored) > 0.05, "{}", worst(&ignored));
+}
+
+/// Nickel under a name the catalogue lacks.
+const OWN_THRESHOLD: &str = r#"
+[target.own-nickel]
+element = "Ni"
+abundance = 0.680769
+product = "Co-58"
+half_life_s = 6122304
+lines = [{ energy_kev = 810.76, percent = 99.45 }]
+average_mb = [108.0, 1.5]
+"#;
+
+#[test]
+fn a_threshold_reaction_of_the_input_gives_the_fast_flux() {
+    let nickel = NICKEL.replace("Ni-58(n,p)", "own-nickel");
+    let input = format!("{INPUT}{nickel}{OWN_THRESHOLD}");
+    let evaluation = noise_free(&input);
+    assert_fast(&evaluation, SUMMATION);
+    assert!(evaluation.fast.is_none());
+
+    // With the cross section by energy it takes part in the fast spectrum.
+    let evaluation = noise_free(&format!(
+        "{input}cross_section_mb = [[1, 0], [6, 600], [20, 100]]"
+    ));
+    let fast = evaluation.fast.unwrap();
+    for group in &fast.groups {
+        assert!((group.flux.value / group.fission - 1.0).abs() < 1e-9);
+    }
+
+    let mixed = Irradiation::parse(&format!("{input}thermal = 1.0")).unwrap_err();
+    assert!(mixed.to_string().contains("one kind"), "{mixed}");
 }
 
 #[test]

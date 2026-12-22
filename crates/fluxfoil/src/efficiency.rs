@@ -19,6 +19,8 @@ pub struct Point {
     pub energy_kev: f64,
     pub peak: Peak,
     pub counts_per_decay: Uncertain,
+    /// None when coincidence summing is not calculated.
+    pub coincidence: Option<Uncertain>,
 }
 
 /// `ln ε = Σ cₖ (ln E)ᵏ - ln A`.
@@ -41,6 +43,8 @@ pub struct FittedPoint {
     pub deviation: f64,
     /// Relative, from counting and the line's intensity.
     pub deviation_sigma: f64,
+    /// Share of the counts that coincidence summing leaves in the peak.
+    pub coincidence: Option<Uncertain>,
 }
 
 /// The curve at one energy, to draw.
@@ -112,6 +116,7 @@ pub fn fit(points: &[Point], activity: Uncertain, degree: Option<usize>) -> Resu
                 efficiency: p.counts_per_decay.value / activity.value,
                 deviation: *deviation,
                 deviation_sigma: variance.sqrt(),
+                coincidence: p.coincidence.clone(),
             })
             .collect(),
         coefficients,
@@ -152,6 +157,13 @@ impl Curve {
                 })
             })
             .collect()
+    }
+
+    /// The value at `energy_kev`, or at the nearer end of the range.
+    pub fn nearest(&self, energy_kev: f64) -> f64 {
+        let [low, high] = self.range_kev;
+        let powers = powers(energy_kev.clamp(low, high), self.degree());
+        polynomial(&self.coefficients, &powers).value.exp() / self.activity.value
     }
 
     pub fn at(&self, energy_kev: f64) -> Result<Uncertain> {

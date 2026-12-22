@@ -32,7 +32,7 @@ export function HomePage() {
         </li>
         <li>
           <div class="surface">
-            <PeakFigure name={gold.name} energy={line.energy_kev} peak={line.peak} />
+            <PeakFigure name={gold.name} line={line} />
           </div>
           <h2>Count</h2>
           <p>The peak in its gamma spectrum says how many.</p>
@@ -60,7 +60,10 @@ export function HomePage() {
       <h2>What you get</h2>
       <ul class="list">
         <li>The thermal and the epithermal flux, each with its uncertainty.</li>
-        <li>The fast flux, from a foil such as nickel that only fast neutrons activate.</li>
+        <li>
+          The fast flux and its spectrum, from foils such as nickel that only fast neutrons
+          activate.
+        </li>
         <li>What that uncertainty comes from, so you know what to measure better.</li>
         <li>Every peak and the detector efficiency, to check by eye.</li>
       </ul>

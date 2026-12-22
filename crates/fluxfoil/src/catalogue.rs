@@ -5,8 +5,10 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
+use crate::coincidence::Level;
 use crate::error::{Error, Result};
-use crate::irradiation::{Irradiation, OwnTarget};
+use crate::fast;
+use crate::irradiation::{Irradiation, OwnReaction, OwnTarget};
 use crate::uncertain::{Measured, Uncertain};
 
 /// Spread between effective resonance energies computed from the evaluated
@@ -68,7 +70,10 @@ pub struct Threshold {
     /// Mean cross section for the fission neutrons of U-235, in barn.
     pub average: Uncertain,
     /// Half of the reactions in that spectrum happen above this energy.
-    pub median_mev: f64,
+    pub median_mev: Option<f64>,
+    /// How the reactions in that spectrum divide over the groups of
+    /// `data/fast.toml`. None when the input gives no cross section by energy.
+    pub shares: Option<Vec<f64>>,
 }
 
 #[derive(Clone, Debug)]
@@ -92,6 +97,9 @@ pub struct Line {
     pub energy_kev: f64,
     /// Photons per decay.
     pub intensity: Uncertain,
+    /// Share of the counts that stays in the peak when other photons of the
+    /// same decay can reach the detector too.
+    pub kept: Uncertain,
 }
 
 #[derive(Clone)]
@@ -99,6 +107,13 @@ pub struct Catalogue {
     elements: BTreeMap<String, Element>,
     targets: BTreeMap<String, Target>,
     decays: BTreeMap<String, Decay>,
+    /// Decay schemes, by parent.
+    schemes: BTreeMap<String, Scheme>,
+}
+
+#[derive(Clone, Deserialize)]
+struct Scheme {
+    levels: Vec<Level>,
 }
 
 fn look_up<'a, T>(table: &'a BTreeMap<String, T>, key: &str, kind: &str) -> Result<&'a T> {
@@ -185,14 +200,12 @@ impl Catalogue {
             catalogue.elements.insert(symbol.clone(), element.clone());
         }
         for (name, own) in &input.targets {
-            let weight = catalogue
-                .element(&own.element)
-                .map_err(|e| e.within(format_args!("[target.{name}]")))?
-                .weight
-                .value();
+            let place = |e: Error| e.within(format_args!("[target.{name}]"));
+            let weight = catalogue.element(&own.element).map_err(place)?.weight;
+            let target = own.target(name, weight.value() / NEUTRON_WEIGHT);
             catalogue
                 .targets
-                .insert(name.clone(), own.target(name, weight / NEUTRON_WEIGHT));
+                .insert(name.clone(), target.map_err(place)?);
         }
         Ok(catalogue)
     }
@@ -207,6 +220,11 @@ impl Catalogue {
 
     pub fn decay(&self, nuclide: &str) -> Result<&Decay> {
         look_up(&self.decays, nuclide, "radionuclide")
+    }
+
+    /// The levels that a decay of `nuclide` feeds.
+    pub fn levels(&self, nuclide: &str) -> Option<&[Level]> {
+        Some(&self.schemes.get(nuclide)?.levels)
     }
 
     /// Every target, by name.
@@ -238,6 +256,7 @@ impl Catalogue {
             elements: table(include_str!("../data/elements.toml")),
             targets: captures.chain(thresholds).collect(),
             decays,
+            schemes: table(include_str!("../data/cascades.toml")),
         }
     }
 }
@@ -247,10 +266,37 @@ fn table<T: for<'a> Deserialize<'a>>(text: &str) -> BTreeMap<String, T> {
 }
 
 impl OwnTarget {
-    fn target(&self, name: &str, mass_ratio: f64) -> Target {
+    fn target(&self, name: &str, mass_ratio: f64) -> Result<Target> {
         let measured =
             |value: Measured, quantity: &str| value.from_source(format!("{name} {quantity}"));
-        Target {
+        let reaction = match self.reaction()? {
+            OwnReaction::Capture {
+                thermal,
+                integral,
+                effective_energy_ev,
+            } => Reaction::Capture(Capture {
+                thermal: measured(thermal, "thermal cross section"),
+                integral: measured(integral, "resonance integral"),
+                westcott: self.westcott.unwrap_or(1.0),
+                effective_energy_ev: measured(effective_energy_ev, "effective resonance energy"),
+                resonances: self
+                    .resonances
+                    .iter()
+                    .map(|row| row.at_mass(mass_ratio))
+                    .collect(),
+            }),
+            OwnReaction::Threshold { average_mb } => {
+                let average = measured(average_mb, "mean cross section");
+                let points = self.cross_section_mb.as_deref();
+                let (shares, median) = points.map(fast::shares).transpose()?.unzip();
+                Reaction::Threshold(Threshold {
+                    average: Uncertain::linear(0.0, [(1e-3, &average)]),
+                    median_mev: self.median_mev.or(median),
+                    shares,
+                })
+            }
+        };
+        Ok(Target {
             name: name.to_owned(),
             element: self.element.clone(),
             abundance: measured(self.abundance, "abundance"),
@@ -261,21 +307,8 @@ impl OwnTarget {
             }
             .named(&self.product),
             lines_kev: self.lines.iter().map(|line| line.energy_kev).collect(),
-            reaction: Reaction::Capture(Capture {
-                thermal: measured(self.thermal, "thermal cross section"),
-                integral: measured(self.integral, "resonance integral"),
-                westcott: self.westcott,
-                effective_energy_ev: measured(
-                    self.effective_energy_ev,
-                    "effective resonance energy",
-                ),
-                resonances: self
-                    .resonances
-                    .iter()
-                    .map(|row| row.at_mass(mass_ratio))
-                    .collect(),
-            }),
-        }
+            reaction,
+        })
     }
 }
 
@@ -326,7 +359,8 @@ impl ThresholdRow {
             lines_kev: self.lines_kev,
             reaction: Reaction::Threshold(Threshold {
                 average: Uncertain::linear(0.0, [(1e-3, &average)]),
-                median_mev: self.median_mev,
+                median_mev: Some(self.median_mev),
+                shares: fast::listed(&name),
             }),
             name,
         }
@@ -361,6 +395,7 @@ impl DecayRow {
                     Line {
                         energy_kev: line.energy_kev,
                         intensity: Uncertain::linear(0.0, [(0.01, &percent)]),
+                        kept: Uncertain::exact(1.0),
                     }
                 })
                 .collect(),

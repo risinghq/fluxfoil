@@ -1,6 +1,6 @@
 import { For, Show } from 'solid-js'
-import type { Peak, Summed } from '../evaluation'
-import { compact, counts } from '../format'
+import type { Line, Summed } from '../evaluation'
+import { compact, counts, percent } from '../format'
 import { Plot, ticks } from './frame'
 
 const HEIGHT = 136
@@ -11,17 +11,22 @@ const LEFT = 36
 const RIGHT = 16
 
 /** A peak with its net area, drawn when its counts are known. */
-export function PeakFigure(props: { name: string; energy: number; peak: Peak }) {
-  const title = () => `${props.name} ${props.energy.toFixed(1)} keV`
-  const area = () => `${counts(props.peak.net)} ± ${counts(props.peak.net_sigma)} counts`
+export function PeakFigure(props: { name: string; line: Line }) {
+  const peak = () => props.line.peak
+  const title = () => `${props.name} ${props.line.energy_kev.toFixed(1)} keV`
+  const kept = () => props.line.coincidence && percent(props.line.coincidence.value, 1)
+  const area = () => `${counts(peak().net)} ± ${counts(peak().net_sigma)} counts`
 
   return (
     <figure class="peak">
       <figcaption>
         <strong>{title()}</strong>
         <span>{area()}</span>
+        <Show when={kept() !== percent(1, 1) && kept()}>
+          <span>{kept()} left after summing</span>
+        </Show>
       </figcaption>
-      <Show when={props.peak.summed} fallback={<p class="note">The file gives this area.</p>}>
+      <Show when={peak().summed} fallback={<p class="note">The file gives this area.</p>}>
         {(summed) => <Counts label={`${title()}: ${area()}`} of={summed()} />}
       </Show>
     </figure>

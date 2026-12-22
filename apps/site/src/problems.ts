@@ -3,10 +3,12 @@ import {
   type Counting,
   type Measurement,
   readsAsComposition,
+  readsAsCurve,
   readsAsGammas,
   readsAsLines,
   readsAsResonances,
   readsAsSides,
+  usesCrystal,
 } from './measurement'
 import { commaProblem, parse } from './number'
 
@@ -19,6 +21,8 @@ export interface Problem {
   message: string
 }
 
+const NUCLIDE = /^[A-Z][a-z]?-\d+m?\d*$/
+const REACTION = /^[A-Z][a-z]?-\d+m?\d*\(n,[^()\s]+\)$/
 const SYMBOL = /^[A-Z][a-z]?$/
 
 /** `files` holds what each file says, by name, and `fast` the targets that need
@@ -41,7 +45,7 @@ export function problemsOf(
     if (value !== '' && !above(value)) refuse(step, field, value, 'Enter a number above zero.')
   }
   const uncertainty = (step: Step, field: string, sigma: string) => {
-    if (!atLeastZero(sigma)) refuse(step, field, sigma, 'Enter an uncertainty of zero or more.')
+    if (!atLeastZero(sigma)) refuse(step, field, sigma, 'Enter a number of zero or more.')
   }
   const measured = (step: Step, field: string, value: string, sigma: string, missing: string) => {
     if (!above(value)) refuse(step, field, value, missing)
@@ -97,6 +101,14 @@ export function problemsOf(
   if (!readsAsSides(m.continuum)) {
     report('detector', 'continuum', 'Write 4, or 4+8 for the left and the right.')
   }
+  if (usesCrystal(m.crystal)) {
+    for (const field of ['diameter', 'length', 'distance'] as const) {
+      const missing = 'Enter all three, or none.'
+      measured('detector', `crystal-${field}`, m.crystal[field], '', missing)
+    }
+    uncertainty('detector', 'crystal-deadLayer', m.crystal.deadLayer)
+    uncertainty('detector', 'crystal-window', m.crystal.window)
+  }
   const c = m.calibration
   measured('detector', 'activity', c.activity, c.activitySigma, 'Enter the certified activity.')
   if (!c.date) report('detector', 'date', 'Enter the date of the certificate.')
@@ -137,24 +149,36 @@ export function problemsOf(
   m.nuclides.forEach((nuclide, i) => {
     const id = `nuclide-${i}`
     const check = (field: string, message: string) => report('monitors', `${id}-${field}`, message)
-    if (!/^[A-Z][a-z]?-\d+m?\d*$/.test(nuclide.name)) {
-      check('name', 'Write its symbol and mass number, as in In-115.')
+    const quick = nuclide.kind === 'fast'
+    if (!(quick ? REACTION : NUCLIDE).test(nuclide.name)) {
+      check('name', quick ? 'Write it as in Zn-64(n,p).' : 'Write it as in In-115.')
     } else if (m.nuclides.findIndex((other) => other.name === nuclide.name) < i) {
-      check('name', 'This nuclide is already here.')
+      check('name', 'This one is already here.')
     }
     if (!SYMBOL.test(nuclide.element)) check('element', 'Write its symbol, as in In.')
     if (!nuclide.product.trim()) check('product', 'Enter what it becomes.')
     fraction(`${id}-abundance`, nuclide.abundance, nuclide.abundanceSigma)
-    for (const field of ['thermal', 'integral', 'energy', 'halfLife'] as const) {
+    const own = quick ? (['average'] as const) : (['thermal', 'integral', 'energy'] as const)
+    for (const field of [...own, 'halfLife'] as const) {
       const sigma = nuclide[`${field}Sigma`]
       measured('monitors', `${id}-${field}`, nuclide[field], sigma, 'Enter a number above zero.')
     }
-    optional('monitors', `${id}-westcott`, nuclide.westcott)
+    if (quick) {
+      optional('monitors', `${id}-median`, nuclide.median)
+      if (!readsAsCurve(nuclide.curve)) {
+        check('curve', 'Write two points or more, from the lowest energy, as in 2 43, 3 191.')
+      }
+    } else {
+      optional('monitors', `${id}-westcott`, nuclide.westcott)
+      if (!readsAsResonances(nuclide.resonances)) {
+        check(
+          'resonances',
+          'Write four numbers for each resonance, with commas between resonances.',
+        )
+      }
+    }
     if (!readsAsGammas(nuclide.lines)) {
       check('lines', 'Write each line with its intensity, as in 1293.6 84.8 ± 1.2.')
-    }
-    if (!readsAsResonances(nuclide.resonances)) {
-      check('resonances', 'Write four numbers for each resonance, with commas between resonances.')
     }
   })
   m.elements.forEach((element, i) => {

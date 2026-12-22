@@ -12,6 +12,11 @@ seconds = 600
 [detector]
 energy_points = [[100, 200], [2000, 4000]]
 
+[detector.crystal]
+diameter_mm = 60
+length_mm = 60
+distance_mm = 100
+
 [detector.efficiency]
 spectrum = "eu152.TKA"
 started = 2026-02-20T09:00:00
@@ -77,8 +82,22 @@ diameter_mm = 0.5
 cadmium = [0.991, 0.01]
 
 [[monitor]]
+name = "indium"
+target = "In-115(n,n')"
+spectrum = "indium.TKA"
+started = 2026-03-03T06:00:00
+mass_mg = [50.00, 0.02]
+
+[[monitor]]
 name = "nickel"
 target = "Ni-58(n,p)"
 spectrum = "nickel.TKA"
 started = 2026-03-13T09:00:00
+mass_mg = [100.00, 0.02]
+
+[[monitor]]
+name = "aluminium"
+target = "Al-27(n,a)"
+spectrum = "aluminium.TKA"
+started = 2026-03-03T15:00:00
 mass_mg = [100.00, 0.02]

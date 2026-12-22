@@ -18,6 +18,8 @@ pub struct Reading {
     pub peak: Peak,
     /// The activity when counting began, times the efficiency.
     pub rate: Uncertain,
+    /// Share of the counts that coincidence summing leaves in the peak.
+    pub kept: Uncertain,
 }
 
 /// Where the peaks of a count come from.
@@ -78,8 +80,18 @@ pub fn read(
         for &line in &held {
             used[line] = true;
         }
-        let intensity =
+        let photons =
             Uncertain::linear(0.0, held.iter().map(|i| (1.0, &decay.lines[*i].intensity)));
+        // The intensities are known far better than the shares, so they only
+        // weigh them here.
+        let kept = Uncertain::linear(
+            0.0,
+            held.iter().map(|i| {
+                let line = &decay.lines[*i];
+                (line.intensity.value / photons.value, &line.kept)
+            }),
+        );
+        let intensity = propagate([&photons, &kept], |[photons, kept]| photons * kept);
         let net = Uncertain::new(
             peak.net,
             peak.net_sigma,
@@ -95,6 +107,7 @@ pub fn read(
         readings.push(Reading {
             energy_kev,
             rate: at_start(&net, &intensity, times, &decay.half_life),
+            kept,
             peak,
         });
     }
