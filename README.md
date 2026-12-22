@@ -23,8 +23,9 @@ fluxfoil run    # reads it and prints the fluxes
 The [synthetic irradiation](crates/fluxfoil/examples/synthetic/irradiation.toml)
 is a complete input with its spectra, computed from a known flux.
 
-The same evaluation runs in the browser, with a figure of every peak.
-`mise run site-dev` serves the page from a clone.
+The same evaluation runs in the browser at
+[fluxfoil.rising.sh](https://fluxfoil.rising.sh), with a figure of every peak.
+The files stay on your computer.
 
 ## Features
 

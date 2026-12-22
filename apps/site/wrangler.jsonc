@@ -1,0 +1,6 @@
+{
+  "name": "fluxfoil",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "fluxfoil.rising.sh", "custom_domain": true }]
+}
