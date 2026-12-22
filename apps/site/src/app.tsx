@@ -169,7 +169,7 @@ export function App() {
           />
 
           <Show when={named().length > 0}>
-            <h3>Spectra</h3>
+            <h2>Spectra</h2>
             <ul class="spectra">
               <For each={named()}>
                 {(name) => (
