@@ -17,7 +17,7 @@ export function Plot(props: {
     return () => observer.disconnect()
   })
   return (
-    <div class="plot" ref={box}>
+    <div class="plot" ref={box} style={{ 'min-block-size': `${props.height}px` }}>
       <Show when={width() > 0}>
         <svg width={width()} height={props.height} role="img" aria-label={props.label}>
           {props.children(width)}

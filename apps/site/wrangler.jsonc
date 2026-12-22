@@ -1,6 +1,7 @@
 {
   "name": "fluxfoil",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" },
+  // A path that is not a file gets index.html, so the router serves the pages.
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
   "routes": [{ "pattern": "fluxfoil.rising.sh", "custom_domain": true }]
 }
