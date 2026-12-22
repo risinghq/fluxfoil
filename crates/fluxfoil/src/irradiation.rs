@@ -140,6 +140,13 @@ impl Irradiation {
         Ok(input)
     }
 
+    /// The spectra by the names the input gives them.
+    pub fn spectra(&self) -> impl Iterator<Item = &str> {
+        let calibration = self.detector.efficiency.spectrum.as_str();
+        let monitors = self.monitors.iter().map(|m| m.spectrum.as_str());
+        std::iter::once(calibration).chain(monitors)
+    }
+
     fn check(&self) -> Result<()> {
         above_zero(self.irradiation.seconds, "seconds").map_err(|e| e.within("[irradiation]"))?;
         above_zero(self.flux.neutron_temperature_k, "neutron_temperature_k")
