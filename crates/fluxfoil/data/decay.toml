@@ -1,0 +1,161 @@
+# Written by tools/decay.py from ENSDF through IAEA LiveChart. Do not edit.
+
+[Eu-152]
+half_life_s = [426554968.4, 2.84e+05]
+lines = [
+  { energy_kev = 121.7817, percent = [28.53, 0.16] },
+  { energy_kev = 244.6974, percent = [7.55, 0.04] },
+  { energy_kev = 295.9387, percent = [0.44, 0.004] },
+  { energy_kev = 329.41, percent = [0.1213, 0.0024] },
+  { energy_kev = 344.2785, percent = [26.59, 0.2] },
+  { energy_kev = 367.7891, percent = [0.859, 0.006] },
+  { energy_kev = 411.1165, percent = [2.237, 0.013] },
+  { energy_kev = 416.02, percent = [0.1088, 0.0019] },
+  { energy_kev = 443.9606, percent = [2.827, 0.014] },
+  { energy_kev = 444.01, percent = [0.298, 0.011] },
+  { energy_kev = 488.6792, percent = [0.414, 0.003] },
+  { energy_kev = 503.467, percent = [0.1524, 0.002] },
+  { energy_kev = 563.986, percent = [0.494, 0.005] },
+  { energy_kev = 566.438, percent = [0.131, 0.003] },
+  { energy_kev = 586.2648, percent = [0.455, 0.004] },
+  { energy_kev = 656.489, percent = [0.1441, 0.0022] },
+  { energy_kev = 674.64, percent = [0.169, 0.003] },
+  { energy_kev = 678.623, percent = [0.473, 0.004] },
+  { energy_kev = 688.67, percent = [0.856, 0.006] },
+  { energy_kev = 719.346, percent = [0.25, 0.008] },
+  { energy_kev = 764.88, percent = [0.189, 0.004] },
+  { energy_kev = 778.9045, percent = [12.93, 0.08] },
+  { energy_kev = 810.451, percent = [0.317, 0.003] },
+  { energy_kev = 841.574, percent = [0.168, 0.003] },
+  { energy_kev = 867.38, percent = [4.23, 0.03] },
+  { energy_kev = 919.337, percent = [0.419, 0.005] },
+  { energy_kev = 926.31, percent = [0.272, 0.003] },
+  { energy_kev = 963.367, percent = [0.14, 0.006] },
+  { energy_kev = 964.057, percent = [14.51, 0.07] },
+  { energy_kev = 1005.27, percent = [0.659, 0.011] },
+  { energy_kev = 1084.0, percent = [0.245, 0.008] },
+  { energy_kev = 1085.837, percent = [10.11, 0.05] },
+  { energy_kev = 1089.737, percent = [1.734, 0.011] },
+  { energy_kev = 1109.18, percent = [0.189, 0.006] },
+  { energy_kev = 1112.076, percent = [13.67, 0.08] },
+  { energy_kev = 1212.948, percent = [1.415, 0.008] },
+  { energy_kev = 1249.94, percent = [0.187, 0.003] },
+  { energy_kev = 1292.78, percent = [0.101, 0.003] },
+  { energy_kev = 1299.142, percent = [1.633, 0.011] },
+  { energy_kev = 1408.013, percent = [20.87, 0.09] },
+  { energy_kev = 1457.643, percent = [0.497, 0.004] },
+  { energy_kev = 1528.1, percent = [0.279, 0.003] },
+]
+
+[Au-198]
+half_life_s = [232770.24, 17.28]
+lines = [
+  { energy_kev = 68.894, percent = [0.807471, 0.0145] },
+  { energy_kev = 70.82, percent = [1.36883, 0.0239] },
+  { energy_kev = 80.316, percent = [0.464546, 0.0107] },
+  { energy_kev = 81.285, percent = [0.600658, 0.0136] },
+  { energy_kev = 82.477, percent = [0.136112, 0.00389] },
+  { energy_kev = 411.80205, percent = [95.62, 0.06] },
+  { energy_kev = 675.8836, percent = [0.80512, 0.00481] },
+  { energy_kev = 1087.6842, percent = [0.15892, 0.00182] },
+]
+
+[Al-28]
+half_life_s = [134.7, 0.12]
+lines = [
+  { energy_kev = 1778.987, percent = [100, 0] },
+]
+
+[Sc-46]
+half_life_s = [7239456, 3456]
+lines = [
+  { energy_kev = 889.277, percent = [99.984, 0.001] },
+  { energy_kev = 1120.545, percent = [99.987, 0.001] },
+]
+
+[Mn-56]
+half_life_s = [9284.04, 0.36]
+lines = [
+  { energy_kev = 846.7638, percent = [98.85, 0.03] },
+  { energy_kev = 1810.726, percent = [26.8872, 0.395] },
+  { energy_kev = 2113.092, percent = [14.2344, 0.297] },
+  { energy_kev = 2523.06, percent = [1.01815, 0.0198] },
+  { energy_kev = 2657.56, percent = [0.64549, 0.00692] },
+  { energy_kev = 2959.92, percent = [0.306435, 0.00494] },
+  { energy_kev = 3369.81, percent = [0.168045, 0.00989] },
+]
+
+[Co-60]
+half_life_s = [166344192, 1.21e+04]
+lines = [
+  { energy_kev = 1173.228, percent = [99.85, 0.03] },
+  { energy_kev = 1332.492, percent = [99.9826, 0.0006] },
+]
+
+[Cu-64]
+half_life_s = [45722.16, 7.2]
+lines = [
+  { energy_kev = 511.0, percent = [34.98, 0] },
+  { energy_kev = 1345.77, percent = [0.472, 0.004] },
+]
+
+[Cu-66]
+half_life_s = [307.2, 0.84]
+lines = [
+  { energy_kev = 833.0, percent = [0.219674, 0.00427] },
+  { energy_kev = 1039.2, percent = [9.23, 0.09] },
+]
+
+[Zr-95]
+half_life_s = [5532364.8, 518.4]
+lines = [
+  { energy_kev = 235.69, percent = [0.27, 0.02] },
+  { energy_kev = 724.192, percent = [44.27, 0.22] },
+  { energy_kev = 756.725, percent = [54.38, 0.22] },
+]
+
+[Zr-97]
+half_life_s = [60296.4, 28.8]
+lines = [
+  { energy_kev = 218.9, percent = [0.167562, 0.0186] },
+  { energy_kev = 254.17, percent = [1.14501, 0.0745] },
+  { energy_kev = 272.4, percent = [0.232725, 0.0279] },
+  { energy_kev = 330.43, percent = [0.143359, 0.0149] },
+  { energy_kev = 355.4, percent = [2.09452, 0.0932] },
+  { energy_kev = 400.42, percent = [0.244827, 0.0158] },
+  { energy_kev = 507.64, percent = [5.02686, 0.186] },
+  { energy_kev = 513.41, percent = [0.549231, 0.0466] },
+  { energy_kev = 600.6, percent = [0.18618, 0.00032] },
+  { energy_kev = 602.37, percent = [1.37773, 0.0745] },
+  { energy_kev = 690.52, percent = [0.183387, 0.0177] },
+  { energy_kev = 699.2, percent = [0.100537, 0.0195] },
+  { energy_kev = 703.76, percent = [1.01468, 0.0466] },
+  { energy_kev = 743.36, percent = [93.09, 0.16] },
+  { energy_kev = 772.0, percent = [0.242034, 0.13] },
+  { energy_kev = 775.0, percent = [0.18618, 0.00032] },
+  { energy_kev = 804.52, percent = [0.614394, 0.0745] },
+  { energy_kev = 805.6, percent = [0.27927, 0.00048] },
+  { energy_kev = 829.79, percent = [0.239241, 0.0177] },
+  { energy_kev = 854.89, percent = [0.356535, 0.0224] },
+  { energy_kev = 971.34, percent = [0.278339, 0.0168] },
+  { energy_kev = 1018.1, percent = [0.37236, 0.00064] },
+  { energy_kev = 1021.2, percent = [1.01468, 0.168] },
+  { energy_kev = 1026.7, percent = [0.27927, 0.00048] },
+  { energy_kev = 1147.97, percent = [2.61583, 0.102] },
+  { energy_kev = 1276.07, percent = [0.940209, 0.0559] },
+  { energy_kev = 1361.0, percent = [0.65163, 0.00112] },
+  { energy_kev = 1362.68, percent = [1.02399, 0.102] },
+  { energy_kev = 1750.24, percent = [1.08915, 0.102] },
+  { energy_kev = 1851.61, percent = [0.307197, 0.0279] },
+]
+
+[Mo-99]
+half_life_s = [237326.4, 21.6]
+lines = [
+  { energy_kev = 181.068, percent = [6.0512, 0.117] },
+  { energy_kev = 366.421, percent = [1.20048, 0.0241] },
+  { energy_kev = 739.5, percent = [12.2, 0.16] },
+  { energy_kev = 777.921, percent = [4.3066, 0.0831] },
+  { energy_kev = 822.972, percent = [0.1342, 0.00301] },
+]
+

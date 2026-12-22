@@ -1,0 +1,92 @@
+# docs/catalogue.md names the source of every column. Cross sections in barn.
+
+[Al-27]
+element = "Al"
+abundance = [1, 0]
+product = "Al-28"
+thermal = [0.231, 0.003]
+integral = [0.128, 0.006]
+westcott = 1
+lines_kev = [1778.987]
+
+[Sc-45]
+element = "Sc"
+abundance = [1, 0]
+product = "Sc-46"
+thermal = [27.2, 0.2]
+integral = [12.1, 0.5]
+westcott = 1
+lines_kev = [889.277, 1120.545]
+
+[Mn-55]
+element = "Mn"
+abundance = [1, 0]
+product = "Mn-56"
+thermal = [13.36, 0.05]
+integral = [13.3, 0.5]
+westcott = 1
+lines_kev = [846.7638]
+
+[Co-59]
+element = "Co"
+abundance = [1, 0]
+product = "Co-60"
+thermal = [37.18, 0.06]
+integral = [75.8, 2.0]
+westcott = 1
+lines_kev = [1173.228, 1332.492]
+
+[Cu-63]
+element = "Cu"
+abundance = [0.6915, 0.0015]
+product = "Cu-64"
+thermal = [4.5, 0.02]
+integral = [4.97, 0.08]
+westcott = 1
+lines_kev = [1345.77]
+
+[Cu-65]
+element = "Cu"
+abundance = [0.3085, 0.0015]
+product = "Cu-66"
+thermal = [2.17, 0.02]
+integral = [2.19, 0.07]
+westcott = 1
+lines_kev = [1039.2]
+
+[Zr-94]
+element = "Zr"
+abundance = [0.1736, 0.0007]
+product = "Zr-95"
+thermal = [0.0511, 0.0017]
+integral = [0.28, 0.01]
+westcott = 1
+lines_kev = [724.192, 756.725]
+
+[Zr-96]
+element = "Zr"
+abundance = [0.0278, 0.0004]
+product = "Zr-97"
+thermal = [0.0211, 0.0006]
+integral = [5.28, 0.11]
+westcott = 1
+lines_kev = [743.36]
+
+[Mo-98]
+element = "Mo"
+abundance = [0.24292, 0.0008]
+product = "Mo-99"
+thermal = [0.13, 0.006]
+integral = [6.7, 0.3]
+westcott = 1
+lines_kev = [739.5]
+
+[Au-197]
+element = "Au"
+abundance = [1, 0]
+product = "Au-198"
+thermal = [98.65, 0.09]
+integral = [1550, 28]
+westcott = 1.005
+lines_kev = [411.80205]
+

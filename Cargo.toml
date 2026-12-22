@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["crates/fluxfoil"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+repository = "https://github.com/risinghq/fluxfoil"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

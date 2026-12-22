@@ -1,0 +1,128 @@
+# Written by tools/resonances.py from ENDF/B-VIII.0. Do not edit.
+
+[Al-27]
+mass_ratio = 26.7497
+effective_energy_ev = 1.122e+04
+resonances = [
+  { energy_ev = 5904.68, spin_factor = 0.25, neutron_ev = 16.695, gamma_ev = 0.60876 },
+  { energy_ev = 34827.5, spin_factor = 0.416667, neutron_ev = 3347.6, gamma_ev = 2.679 },
+  { energy_ev = 86267.7, spin_factor = 0.583333, neutron_ev = 10938, gamma_ev = 2.0617 },
+  { energy_ev = 142926, spin_factor = 0.583333, neutron_ev = 18695, gamma_ev = 3.3426 },
+  { energy_ev = 120007, spin_factor = 0.583333, neutron_ev = 2815.2, gamma_ev = 2.1605 },
+]
+
+[Sc-45]
+mass_ratio = 44.5679
+effective_energy_ev = 5962
+resonances = [
+  { energy_ev = 3295, spin_factor = 0.4375, neutron_ev = 77.714, gamma_ev = 0.71 },
+  { energy_ev = 4326, spin_factor = 0.5625, neutron_ev = 312.89, gamma_ev = 0.63 },
+  { energy_ev = 460.6, spin_factor = 0.4375, neutron_ev = 0.0050286, gamma_ev = 1.0408 },
+  { energy_ev = 6692, spin_factor = 0.4375, neutron_ev = 137.14, gamma_ev = 0.74 },
+  { energy_ev = 3404, spin_factor = 0.3125, neutron_ev = 0.304, gamma_ev = 1.0408 },
+  { energy_ev = 9080, spin_factor = 0.4375, neutron_ev = 298.29, gamma_ev = 1.1 },
+  { energy_ev = 9070, spin_factor = 0.5625, neutron_ev = 35.556, gamma_ev = 0.85 },
+  { energy_ev = 8000, spin_factor = 0.5625, neutron_ev = 142.22, gamma_ev = 0.57 },
+  { energy_ev = 1060, spin_factor = 0.4375, neutron_ev = 0.012114, gamma_ev = 1.0408 },
+  { energy_ev = 11580, spin_factor = 0.5625, neutron_ev = 289.78, gamma_ev = 0.76 },
+  { energy_ev = 3582, spin_factor = 0.6875, neutron_ev = 0.058182, gamma_ev = 1.0408 },
+  { energy_ev = 10662, spin_factor = 0.4375, neutron_ev = 10, gamma_ev = 0.8 },
+  { energy_ev = 10740, spin_factor = 0.5625, neutron_ev = 6, gamma_ev = 0.52 },
+  { energy_ev = 9725, spin_factor = 0.5625, neutron_ev = 3.1111, gamma_ev = 0.33 },
+  { energy_ev = 17677, spin_factor = 0.6875, neutron_ev = 2.5455, gamma_ev = 1.0408 },
+  { energy_ev = 17192, spin_factor = 0.5625, neutron_ev = 3.1111, gamma_ev = 1.0408 },
+  { energy_ev = 2737, spin_factor = 0.5625, neutron_ev = 0.019556, gamma_ev = 1.0408 },
+]
+
+[Mn-55]
+mass_ratio = 54.4661
+effective_energy_ev = 453.4
+resonances = [
+  { energy_ev = 340.788, spin_factor = 0.416667, neutron_ev = 23.677, gamma_ev = 0.40967 },
+  { energy_ev = 1098.44, spin_factor = 0.583333, neutron_ev = 15.271, gamma_ev = 0.39659 },
+  { energy_ev = 2394.73, spin_factor = 0.583333, neutron_ev = 403.2, gamma_ev = 0.78292 },
+]
+
+[Co-59]
+mass_ratio = 58.4269
+effective_energy_ev = 134.9
+resonances = [
+  { energy_ev = 132, spin_factor = 0.5625, neutron_ev = 5.2701, gamma_ev = 0.47 },
+]
+
+[Cu-63]
+mass_ratio = 62.389
+effective_energy_ev = 1002
+resonances = [
+  { energy_ev = 578.033, spin_factor = 0.625, neutron_ev = 0.66764, gamma_ev = 0.5 },
+  { energy_ev = 2047.72, spin_factor = 0.375, neutron_ev = 35.005, gamma_ev = 0.5 },
+  { energy_ev = 2646.9, spin_factor = 0.625, neutron_ev = 3.7348, gamma_ev = 0.5 },
+  { energy_ev = 650.722, spin_factor = 0.375, neutron_ev = 0.011872, gamma_ev = 0.5 },
+  { energy_ev = 5817.88, spin_factor = 0.625, neutron_ev = 8.6155, gamma_ev = 0.5 },
+  { energy_ev = 4395.98, spin_factor = 0.375, neutron_ev = 4.0993, gamma_ev = 0.5 },
+  { energy_ev = 4854.6, spin_factor = 0.375, neutron_ev = 14.174, gamma_ev = 0.5 },
+]
+
+[Cu-65]
+mass_ratio = 64.37
+effective_energy_ev = 814.5
+resonances = [
+  { energy_ev = 230.044, spin_factor = 0.875, neutron_ev = 0.0095133, gamma_ev = 0.37 },
+  { energy_ev = 2536.46, spin_factor = 0.625, neutron_ev = 17.86, gamma_ev = 0.395 },
+  { energy_ev = 3918.83, spin_factor = 0.375, neutron_ev = 23.723, gamma_ev = 0.395 },
+  { energy_ev = 4484.47, spin_factor = 0.375, neutron_ev = 16.57, gamma_ev = 0.395 },
+  { energy_ev = 6445.42, spin_factor = 0.625, neutron_ev = 25.176, gamma_ev = 0.395 },
+  { energy_ev = 1363.1, spin_factor = 0.375, neutron_ev = 0.027782, gamma_ev = 0.395 },
+  { energy_ev = 7901.52, spin_factor = 0.625, neutron_ev = 74.141, gamma_ev = 0.395 },
+]
+
+[Zr-94]
+mass_ratio = 93.0996
+effective_energy_ev = 6227
+resonances = [
+  { energy_ev = 2241, spin_factor = 1, neutron_ev = 1.23, gamma_ev = 0.097 },
+  { energy_ev = 5817.7, spin_factor = 2, neutron_ev = 2.66, gamma_ev = 0.173 },
+  { energy_ev = 4924.7, spin_factor = 2, neutron_ev = 0.225, gamma_ev = 0.15 },
+  { energy_ev = 7712.3, spin_factor = 2, neutron_ev = 0.8, gamma_ev = 0.089 },
+  { energy_ev = 10135.4, spin_factor = 2, neutron_ev = 2.3, gamma_ev = 0.106 },
+  { energy_ev = 5760.4, spin_factor = 1, neutron_ev = 12.7, gamma_ev = 0.0544 },
+  { energy_ev = 12510, spin_factor = 2, neutron_ev = 10.8, gamma_ev = 0.118 },
+  { energy_ev = 7071, spin_factor = 1, neutron_ev = 24, gamma_ev = 0.0663 },
+  { energy_ev = 17903, spin_factor = 2, neutron_ev = 38.5, gamma_ev = 0.208 },
+  { energy_ev = 13390, spin_factor = 1, neutron_ev = 3, gamma_ev = 0.182 },
+  { energy_ev = 14231.7, spin_factor = 2, neutron_ev = 2.4, gamma_ev = 0.097 },
+  { energy_ev = 12037, spin_factor = 1, neutron_ev = 3.1, gamma_ev = 0.127 },
+  { energy_ev = 15389, spin_factor = 1, neutron_ev = 8.3, gamma_ev = 0.142 },
+  { energy_ev = 23853, spin_factor = 2, neutron_ev = 28, gamma_ev = 0.165 },
+]
+
+[Zr-96]
+mass_ratio = 95.0844
+effective_energy_ev = 317.9
+resonances = [
+  { energy_ev = 301.29, spin_factor = 1, neutron_ev = 0.215, gamma_ev = 0.223 },
+]
+
+[Mo-98]
+mass_ratio = 97.0643
+effective_energy_ev = 255.3
+resonances = [
+  { energy_ev = 12.1, spin_factor = 2, neutron_ev = 2.9e-05, gamma_ev = 0.12 },
+  { energy_ev = 468, spin_factor = 1, neutron_ev = 0.759, gamma_ev = 0.096 },
+  { energy_ev = 430, spin_factor = 1, neutron_ev = 0.0734, gamma_ev = 0.123 },
+  { energy_ev = 819, spin_factor = 2, neutron_ev = 0.068, gamma_ev = 0.103 },
+  { energy_ev = 613, spin_factor = 1, neutron_ev = 0.0658, gamma_ev = 0.143 },
+  { energy_ev = 1529, spin_factor = 1, neutron_ev = 1.28, gamma_ev = 0.0718 },
+  { energy_ev = 402, spin_factor = 2, neutron_ev = 0.00162, gamma_ev = 0.12 },
+  { energy_ev = 2182, spin_factor = 1, neutron_ev = 0.17, gamma_ev = 0.128 },
+  { energy_ev = 1124, spin_factor = 2, neutron_ev = 0.0104, gamma_ev = 0.12 },
+]
+
+[Au-197]
+mass_ratio = 195.274
+effective_energy_ev = 5.823
+resonances = [
+  { energy_ev = 4.8997, spin_factor = 0.625, neutron_ev = 0.01496, gamma_ev = 0.1214 },
+  { energy_ev = 60.2914, spin_factor = 0.625, neutron_ev = 0.07066, gamma_ev = 0.118 },
+]
+

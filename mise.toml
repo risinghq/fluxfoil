@@ -1,0 +1,28 @@
+[tools]
+rust = { version = "1.100.1", components = "rustfmt,clippy" }
+"github:leostera/cargo-gc" = "0.2"
+
+[tasks.install]
+description = "Fetch the crate dependencies pinned in Cargo.lock"
+run = "cargo fetch --locked"
+
+[tasks.fmt]
+description = "Format the workspace"
+run = "cargo fmt"
+
+[tasks.lint]
+description = "Check rustfmt, clippy, the library without the command, and the API docs' links"
+run = [
+  "cargo fmt --check",
+  "cargo gc clippy --locked --workspace --all-targets -- -D warnings",
+  "cargo gc clippy --locked --lib --no-default-features -- -D warnings",
+  "RUSTDOCFLAGS='-D warnings' cargo gc doc --locked --workspace --no-deps",
+]
+
+[tasks.test]
+description = "Run the tests"
+run = "cargo gc test --locked --workspace"
+
+[tasks.check]
+description = "Run every check CI runs: lint and test"
+depends = ["lint", "test"]

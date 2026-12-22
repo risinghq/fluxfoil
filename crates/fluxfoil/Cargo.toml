@@ -1,0 +1,32 @@
+[package]
+name = "fluxfoil"
+description = "Neutron flux of an irradiation position from activated monitors and their gamma spectra"
+readme = "README.md"
+keywords = ["neutron", "activation", "gamma", "spectrometry", "reactor"]
+categories = ["command-line-utilities", "science"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+include = ["/src/", "/data/", "/README.md", "/LICENSE"]
+
+[features]
+default = ["cli"]
+# The `fluxfoil` command. A library user turns off default features.
+cli = ["dep:anstream", "dep:anstyle", "dep:clap", "dep:serde_json"]
+
+[[bin]]
+name = "fluxfoil"
+path = "src/bin/fluxfoil/main.rs"
+required-features = ["cli"]
+doc = false
+
+[dependencies]
+anstream = { version = "1.0.0", optional = true }
+anstyle = { version = "1.0.14", optional = true }
+clap = { version = "4.6.10", features = ["derive"], optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", optional = true }
+toml = "1.2.3"

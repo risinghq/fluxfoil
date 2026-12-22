@@ -1,0 +1,40 @@
+# A value with its standard uncertainty is written [value, uncertainty].
+# Spectrum files are read from the folder of this file.
+name = "Position 1"
+
+[irradiation]
+end = 2026-01-15T12:00:00
+seconds = 300
+
+[flux]
+# Remove alpha to fit it, which takes three or more monitors.
+alpha = 0
+
+[detector]
+# Energy in keV and channel of a few peaks.
+energy_points = [[121.78, 244], [778.90, 1561], [1408.01, 2821]]
+
+[detector.efficiency]
+spectrum = "eu152.TKA"
+started = 2026-01-10T09:00:00
+source = { nuclide = "Eu-152", activity_bq = [35000, 900], date = 2020-01-01 }
+
+[[monitor]]
+name = "gold"
+target = "Au-197"
+spectrum = "gold.TKA"
+started = 2026-01-17T09:00:00
+mass_mg = [5.00, 0.05]
+composition = { Au = 0.001, Al = 0.999 }
+shape = "wire"
+diameter_mm = 0.5
+
+[[monitor]]
+name = "manganese"
+target = "Mn-55"
+spectrum = "manganese.TKA"
+started = 2026-01-16T09:00:00
+mass_mg = [6.00, 0.05]
+composition = { Mn = 0.80, Cu = 0.20 }
+shape = "foil"
+thickness_mm = 0.05
