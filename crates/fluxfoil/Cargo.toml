@@ -28,5 +28,5 @@ anstream = { version = "1.0.0", optional = true }
 anstyle = { version = "1.0.14", optional = true }
 clap = { version = "4.6.10", features = ["derive"], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", optional = true }
+serde_json = { workspace = true, optional = true }
 toml = "1.2.3"

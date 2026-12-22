@@ -15,7 +15,7 @@ pub mod spectrum;
 mod time;
 mod uncertain;
 
-pub use efficiency::FittedPoint;
+pub use efficiency::{CurvePoint, FittedPoint};
 pub use error::{Error, Result};
 pub use evaluate::{EfficiencyReport, Evaluation, FluxReport, LineReport, MonitorReport, evaluate};
 pub use irradiation::Irradiation;

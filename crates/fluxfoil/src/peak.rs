@@ -43,6 +43,17 @@ pub struct Peak {
     pub net: f64,
     pub net_sigma: f64,
     pub continuum: f64,
+    pub trace: Trace,
+}
+
+/// The counts of a peak and of as many channels again on each side, to draw.
+#[derive(Clone, Debug, Serialize)]
+pub struct Trace {
+    /// The channel of the first count.
+    pub first: usize,
+    pub counts: Vec<f64>,
+    /// Counts of the continuum in each channel of the region.
+    pub continuum: Vec<f64>,
 }
 
 /// Finds the peak at `energies[0]` and sums it with every other line of the
@@ -139,14 +150,16 @@ pub fn measure(spectrum: &Spectrum, region: Region) -> Result<Peak> {
     let right = spectrum.slice(last + 1, last + SIDE).iter().sum::<f64>();
 
     let mut below = 0.0;
-    let (mut continuum, mut net_moment) = (0.0, 0.0);
+    let mut net_moment = 0.0;
+    let mut levels = Vec::with_capacity(counts.len());
     for (i, count) in counts.iter().enumerate() {
         below += count;
         let step = if gross > 0.0 { below / gross } else { 0.5 };
         let level = (left + (right - left) * step) / side;
-        continuum += level;
+        levels.push(level);
         net_moment += (count - level) * i as f64;
     }
+    let continuum: f64 = levels.iter().sum();
     let net = gross - continuum;
     let net_sigma = (gross + (width / (2.0 * side)).powi(2) * (left + right)).sqrt();
     if net < SIGNIFICANT * net_sigma || net <= 0.0 {
@@ -154,11 +167,19 @@ pub fn measure(spectrum: &Spectrum, region: Region) -> Result<Peak> {
             "channels {first} to {last} hold {net:.0} ± {net_sigma:.0} net counts, which is not a peak"
         )));
     }
+    let margin = counts.len().max(SIDE);
+    let start = first.saturating_sub(margin).max(1);
+    let end = (last + margin).min(spectrum.channels());
     Ok(Peak {
         region,
         centroid: first as f64 + net_moment / net,
         net,
         net_sigma,
         continuum,
+        trace: Trace {
+            first: start,
+            counts: spectrum.slice(start, end).to_vec(),
+            continuum: levels,
+        },
     })
 }

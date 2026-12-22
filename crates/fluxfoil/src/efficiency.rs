@@ -9,6 +9,8 @@ use crate::peak::Peak;
 use crate::uncertain::{Uncertain, propagate};
 
 const DEFAULT_DEGREE: usize = 3;
+/// Points of a sampled curve.
+const SAMPLES: usize = 60;
 
 /// The efficiency measured at one line of the source, in units of 1/activity:
 /// photons counted over photons emitted per decay.
@@ -39,6 +41,13 @@ pub struct FittedPoint {
     pub deviation: f64,
     /// Relative, from counting and the line's intensity.
     pub deviation_sigma: f64,
+}
+
+/// The curve at one energy, to draw.
+#[derive(Clone, Debug, Serialize)]
+pub struct CurvePoint {
+    pub energy_kev: f64,
+    pub efficiency: Uncertain,
 }
 
 /// Fits the points with a polynomial of `degree`, or of the default degree if
@@ -129,6 +138,20 @@ fn widen(coefficients: &mut [Uncertain], estimator: &[Vec<f64>], variances: &[f6
 impl Curve {
     pub fn degree(&self) -> usize {
         self.coefficients.len() - 1
+    }
+
+    /// The curve over its range, at energies evenly spaced in the logarithm.
+    pub fn sampled(&self) -> Result<Vec<CurvePoint>> {
+        let [low, high] = self.range_kev;
+        (0..SAMPLES)
+            .map(|i| {
+                let energy_kev = low * (high / low).powf(i as f64 / (SAMPLES - 1) as f64);
+                Ok(CurvePoint {
+                    energy_kev,
+                    efficiency: self.at(energy_kev)?,
+                })
+            })
+            .collect()
     }
 
     pub fn at(&self, energy_kev: f64) -> Result<Uncertain> {
