@@ -25,7 +25,7 @@ type Files = Record<string, string>
 const exampleResult: Result = { evaluation: example.evaluation, input: example.input, own: false }
 
 /** Changes with the shape of what is stored, so an older one is left alone. */
-const PREFIX = 'fluxfoil.1.'
+const PREFIX = 'fluxfoil.2.'
 
 function recall<T>(key: string, otherwise: T): T {
   try {
@@ -48,13 +48,13 @@ function start() {
   const [measurement, change] = createStore<Measurement>(recall('measurement', blank()))
   const [files, setFiles] = createSignal<Files>(recall('files', {}))
   const [result, setResult] = createSignal<Result>(recall('result', exampleResult))
-  const [catalogue, setCatalogue] = createSignal<Target[]>()
+  const [listed, setListed] = createSignal<Target[]>()
   const [broken, setBroken] = createSignal(false)
   /** The steps whose problems are on show, since the person tried to leave them. */
   const [tried, setTried] = createSignal<Step[]>([])
 
   ready.then(
-    () => setCatalogue(targets()),
+    () => setListed(targets()),
     () => setBroken(true),
   )
   createEffect(
@@ -64,6 +64,14 @@ function start() {
   createEffect(files, (files) => remember('files', files))
   createEffect(result, (result) => remember('result', result))
 
+  /** The targets of the library and the person's own. */
+  const catalogue = createMemo(() => {
+    const own = measurement.nuclides
+      .filter(({ name }) => name !== '')
+      .map(({ name, element }): Target => ({ name, element, lines_kev: [] }))
+    const kept = listed()?.filter(({ name }) => !own.some((nuclide) => nuclide.name === name))
+    return kept && [...kept, ...own]
+  })
   const names = createMemo(() => Object.keys(files()).sort((a, b) => a.localeCompare(b)))
   const problems = createMemo(() => problemsOf(deep(measurement), names()))
   const input = createMemo(() => toToml(deep(measurement)))

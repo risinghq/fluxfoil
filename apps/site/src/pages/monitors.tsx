@@ -4,6 +4,7 @@ import { targetLabel } from '../elements'
 import { CountingOptions, goTo, Input, Measured, ProblemText, Select } from '../fields'
 import { type Monitor, newMonitor } from '../measurement'
 import { STEPS } from '../nav'
+import { OwnData } from '../own-data'
 import { catalogue, change, measurement, names, problems, solve } from '../session'
 import { StepPage } from '../step'
 
@@ -49,6 +50,7 @@ export function MonitorsPage() {
       >
         Add a monitor
       </button>
+      <OwnData />
 
       <Show when={elsewhere().length > 0}>
         <p class="notice">
@@ -75,6 +77,7 @@ const SHAPES: [string, string][] = [
   ['foil', 'Foil'],
   ['wire', 'Wire'],
   ['sphere', 'Sphere'],
+  ['known', 'Give the shielding factors'],
 ]
 
 function MonitorFields(props: { monitor: Monitor; at: number }) {
@@ -172,6 +175,24 @@ function MonitorFields(props: { monitor: Monitor; at: number }) {
             />
           </Show>
         </div>
+        <Show when={m().shape === 'known'}>
+          <Measured
+            id={`${id()}-thermalFactor`}
+            label="Thermal self-shielding factor"
+            value={m().thermalFactor}
+            onValue={(v) => set('thermalFactor', v)}
+            sigma={m().thermalFactorSigma}
+            onSigma={(v) => set('thermalFactorSigma', v)}
+          />
+          <Measured
+            id={`${id()}-resonanceFactor`}
+            label="Resonance self-shielding factor"
+            value={m().resonanceFactor}
+            onValue={(v) => set('resonanceFactor', v)}
+            sigma={m().resonanceFactorSigma}
+            onSigma={(v) => set('resonanceFactorSigma', v)}
+          />
+        </Show>
         <CountingOptions id={id()} of={m()} onValue={set}>
           <Input
             id={`${id()}-density`}

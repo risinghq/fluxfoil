@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::activity::{self, Reading};
-use crate::catalogue::{self, Decay};
+use crate::catalogue::{Catalogue, Decay};
 use crate::efficiency::{self, Curve, CurvePoint, FittedPoint, Point};
 use crate::error::{Error, Result};
 use crate::flux::{self, Flux, Probe};
@@ -87,9 +87,10 @@ pub struct EfficiencyReport {
 /// input gives it.
 pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> Result<Evaluation> {
     let mut warnings = Vec::new();
+    let catalogue = Catalogue::with(input)?;
     let scale = EnergyScale::fit(&input.detector.energy_points)
         .map_err(|e| e.within("[detector] energy_points"))?;
-    let curve = calibrate(&input.detector.efficiency, &scale, &load)
+    let curve = calibrate(&catalogue, &input.detector.efficiency, &scale, &load)
         .map_err(|e| e.within("[detector.efficiency]"))?;
     if let Some(chi) = curve.reduced_chi_squared.filter(|chi| *chi > POOR_CURVE) {
         warnings.push(format!(
@@ -101,15 +102,23 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> R
 
     let mut monitors = Vec::new();
     for monitor in &input.monitors {
-        let report = measure(input, monitor, &scale, &curve, &load, &mut warnings)
-            .map_err(|e| e.within(&monitor.name))?;
+        let report = measure(
+            &catalogue,
+            input,
+            monitor,
+            &scale,
+            &curve,
+            &load,
+            &mut warnings,
+        )
+        .map_err(|e| e.within(&monitor.name))?;
         monitors.push(report);
     }
     let probes = monitors
         .iter()
         .map(|m| {
             Ok(Probe {
-                target: catalogue::target(&m.target)?,
+                target: catalogue.target(&m.target)?,
                 rate: m.rate.clone(),
                 thermal_shielding: m.thermal_shielding.clone(),
                 resonance_shielding: m.resonance_shielding.clone(),
@@ -140,12 +149,13 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> R
 }
 
 fn calibrate(
+    catalogue: &Catalogue,
     calibration: &Calibration,
     scale: &EnergyScale,
     load: &impl Fn(&str) -> Result<String>,
 ) -> Result<Curve> {
     let source = &calibration.source;
-    let decay = catalogue::decay(&source.nuclide)?;
+    let decay = catalogue.decay(&source.nuclide)?;
     let started = Moment::new(&calibration.started)?;
     let age = started.since(Moment::new(&source.date)?)?;
     let certified = source
@@ -179,6 +189,7 @@ fn calibrate(
 }
 
 fn measure(
+    catalogue: &Catalogue,
     input: &Irradiation,
     monitor: &Monitor,
     scale: &EnergyScale,
@@ -186,10 +197,10 @@ fn measure(
     load: &impl Fn(&str) -> Result<String>,
     warnings: &mut Vec<String>,
 ) -> Result<MonitorReport> {
-    let target = catalogue::target(&monitor.target)?;
-    let decay = catalogue::decay(&target.product)?;
-    let sample = Sample::new(monitor, target, input.flux.neutron_temperature_k)?;
-    if monitor.shape.is_none() {
+    let target = catalogue.target(&monitor.target)?;
+    let decay = &target.decay;
+    let sample = Sample::new(catalogue, monitor, target, input.flux.neutron_temperature_k)?;
+    if monitor.shape.is_none() && monitor.shielding.is_none() {
         warnings.push(format!(
             "{}: no `shape`, so self-shielding is left out",
             monitor.name
@@ -270,7 +281,7 @@ fn read(
             file.with_times(live, real)
         })
         .map_err(|e| e.within(count.spectrum))?;
-    let usual: Vec<LineChoice> = usual.iter().copied().map(LineChoice::Automatic).collect();
+    let usual: Vec<LineChoice> = usual.iter().copied().map(LineChoice::Energy).collect();
     let choices = count.lines.unwrap_or(&usual);
     activity::read(&spectrum, scale, decay, choices, label)
 }

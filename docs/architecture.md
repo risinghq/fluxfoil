@@ -34,7 +34,8 @@ Three modules serve all the steps:
   contribution from each source, and `propagate` carries those through a
   function.
 - [catalogue.rs](../crates/fluxfoil/src/catalogue.rs): the
-  [nuclear data](catalogue.md).
+  [nuclear data](catalogue.md). Each evaluation builds its own `Catalogue`, the
+  tables of the input over the built-in ones.
 - [linear.rs](../crates/fluxfoil/src/linear.rs): the least-squares solution as
   a matrix that acts on the data, so uncertainties pass through it too.
 

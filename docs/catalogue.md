@@ -4,7 +4,9 @@
 fluxfoil targets
 ```
 
-The tables are in `crates/fluxfoil/data/` and are compiled into the program.
+The tables are in `crates/fluxfoil/data/` and are compiled into the program. An
+input file can [add or replace](input.md#nuclides-and-elements) a nuclide or an
+element for its own run.
 
 | File | Holds | Written by |
 | --- | --- | --- |

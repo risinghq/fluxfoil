@@ -1,4 +1,11 @@
-import { type Counting, type Measurement, readsAsComposition, readsAsLines } from './measurement'
+import {
+  type Counting,
+  type Measurement,
+  readsAsComposition,
+  readsAsGammas,
+  readsAsLines,
+  readsAsResonances,
+} from './measurement'
 
 export type Step = 'spectra' | 'irradiation' | 'detector' | 'monitors'
 
@@ -8,6 +15,8 @@ export interface Problem {
   field: string
   message: string
 }
+
+const SYMBOL = /^[A-Z][a-z]?$/
 
 export function problemsOf(m: Measurement, files: string[]): Problem[] {
   const found: Problem[] = []
@@ -22,12 +31,16 @@ export function problemsOf(m: Measurement, files: string[]): Problem[] {
     if (!above(value)) report(step, field, missing)
     else if (!atLeastZero(sigma)) report(step, field, 'Enter an uncertainty of zero or more.')
   }
+  const fraction = (field: string, value: string, sigma: string) => {
+    if (Number(value) > 1) report('monitors', field, 'Enter a fraction, 1 at most.')
+    else measured('monitors', field, value, sigma, 'Enter a fraction above zero.')
+  }
   const count = (step: Step, id: string, of: Counting) => {
     if (!of.started) report(step, `${id}-started`, 'Enter when the count began.')
     optional(step, `${id}-live`, of.live)
     optional(step, `${id}-real`, of.real)
     if (!readsAsLines(of.lines)) {
-      report(step, `${id}-lines`, 'Write each line as 411.8, or as 411.8 in 817-830.')
+      report(step, `${id}-lines`, 'Write each line as 411.8, as 411.8 in 817-830, or as 411.8 x 1.02 ± 0.01.')
     }
   }
 
@@ -82,6 +95,48 @@ export function problemsOf(m: Measurement, files: string[]): Problem[] {
     if ((monitor.shape === 'wire' || monitor.shape === 'sphere') && !monitor.diameter) {
       check('diameter', 'Enter its diameter.')
     } else if (monitor.shape) optional('monitors', `${id}-diameter`, monitor.diameter)
+    if (monitor.shape === 'known') {
+      fraction(`${id}-thermalFactor`, monitor.thermalFactor, monitor.thermalFactorSigma)
+      fraction(`${id}-resonanceFactor`, monitor.resonanceFactor, monitor.resonanceFactorSigma)
+    }
+  })
+
+  m.nuclides.forEach((nuclide, i) => {
+    const id = `nuclide-${i}`
+    const check = (field: string, message: string) => report('monitors', `${id}-${field}`, message)
+    if (!/^[A-Z][a-z]?-\d+m?\d*$/.test(nuclide.name)) {
+      check('name', 'Write its symbol and mass number, as in In-115.')
+    } else if (m.nuclides.findIndex((other) => other.name === nuclide.name) < i) {
+      check('name', 'This nuclide is already here.')
+    }
+    if (!SYMBOL.test(nuclide.element)) check('element', 'Write its symbol, as in In.')
+    if (!nuclide.product.trim()) check('product', 'Enter what it becomes.')
+    fraction(`${id}-abundance`, nuclide.abundance, nuclide.abundanceSigma)
+    for (const field of ['thermal', 'integral', 'energy', 'halfLife'] as const) {
+      const sigma = nuclide[`${field}Sigma`]
+      measured('monitors', `${id}-${field}`, nuclide[field], sigma, 'Enter a number above zero.')
+    }
+    optional('monitors', `${id}-westcott`, nuclide.westcott)
+    if (!readsAsGammas(nuclide.lines)) {
+      check('lines', 'Write each line with its intensity, as in 1293.6 84.8 ± 1.2.')
+    }
+    if (!readsAsResonances(nuclide.resonances)) {
+      check('resonances', 'Write four numbers for each resonance, with commas between resonances.')
+    }
+  })
+  m.elements.forEach((element, i) => {
+    const id = `element-${i}`
+    if (!SYMBOL.test(element.symbol)) {
+      report('monitors', `${id}-symbol`, 'Write its symbol, as in In.')
+    } else if (m.elements.findIndex((other) => other.symbol === element.symbol) < i) {
+      report('monitors', `${id}-symbol`, 'This element is already here.')
+    }
+    const missing = 'Enter a number above zero.'
+    measured('monitors', `${id}-weight`, element.weight, element.weightSigma, missing)
+    if (!above(element.density)) report('monitors', `${id}-density`, missing)
+    if (element.absorption === '' || !atLeastZero(element.absorption)) {
+      report('monitors', `${id}-absorption`, 'Enter a number of zero or more.')
+    }
   })
   const enough = m.alpha === '' ? 3 : 2
   if (m.monitors.length < enough) {

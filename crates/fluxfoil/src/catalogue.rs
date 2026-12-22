@@ -6,16 +6,21 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
+use crate::irradiation::{Irradiation, OwnTarget};
 use crate::uncertain::{Measured, Uncertain};
 
 /// Spread between effective resonance energies computed from the evaluated
 /// resonances and the measured ones in use for k0 standardisation.
 const EFFECTIVE_ENERGY_SPREAD: f64 = 0.07;
 
-static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(Catalogue::read);
+/// Neutron mass in atomic mass units.
+const NEUTRON_WEIGHT: f64 = 1.008_665;
+
+static BUILT_IN: LazyLock<Catalogue> = LazyLock::new(Catalogue::read);
 
 /// An element as monitor material. Cross sections in barn for 2200 m/s.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Element {
     pub weight: Measured,
     pub density: f64,
@@ -23,12 +28,14 @@ pub struct Element {
 }
 
 /// A nuclide that captures neutrons, with the data of its (n,γ) reaction.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Target {
     pub name: String,
     pub element: String,
     pub abundance: Uncertain,
     pub product: String,
+    /// Of the product.
+    pub decay: Decay,
     /// Capture cross section at 2200 m/s, in barn.
     pub thermal: Uncertain,
     /// Resonance integral above 0.55 eV with its 1/v part, in barn.
@@ -37,6 +44,7 @@ pub struct Target {
     /// Energies of the lines to use when the input names none.
     pub lines_kev: Vec<f64>,
     pub effective_energy_ev: Uncertain,
+    /// Empty when the input gives a target without them.
     pub resonances: Vec<Resonance>,
 }
 
@@ -50,7 +58,7 @@ pub struct Resonance {
     pub weight: f64,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Decay {
     pub half_life: Uncertain,
     pub lines: Vec<Line>,
@@ -63,29 +71,14 @@ pub struct Line {
     pub intensity: Uncertain,
 }
 
-struct Catalogue {
+#[derive(Clone)]
+pub struct Catalogue {
     elements: BTreeMap<String, Element>,
     targets: BTreeMap<String, Target>,
     decays: BTreeMap<String, Decay>,
 }
 
-pub fn element(symbol: &str) -> Result<&'static Element> {
-    look_up(&CATALOGUE.elements, symbol, "element")
-}
-
-pub fn target(name: &str) -> Result<&'static Target> {
-    look_up(&CATALOGUE.targets, name, "target")
-}
-
-pub fn decay(nuclide: &str) -> Result<&'static Decay> {
-    look_up(&CATALOGUE.decays, nuclide, "radionuclide")
-}
-
-pub fn targets() -> impl Iterator<Item = &'static Target> {
-    CATALOGUE.targets.values()
-}
-
-fn look_up<T>(table: &'static BTreeMap<String, T>, key: &str, kind: &str) -> Result<&'static T> {
+fn look_up<'a, T>(table: &'a BTreeMap<String, T>, key: &str, kind: &str) -> Result<&'a T> {
     table.get(key).ok_or_else(|| {
         let known: Vec<&str> = table.keys().map(String::as_str).collect();
         Error::new(format!(
@@ -124,12 +117,13 @@ struct ResonanceTable {
     resonances: Vec<ResonanceRow>,
 }
 
-#[derive(Deserialize)]
-struct ResonanceRow {
-    energy_ev: f64,
-    spin_factor: f64,
-    neutron_ev: f64,
-    gamma_ev: f64,
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResonanceRow {
+    pub energy_ev: f64,
+    pub spin_factor: f64,
+    pub neutron_ev: f64,
+    pub gamma_ev: f64,
 }
 
 #[derive(Deserialize)]
@@ -138,31 +132,74 @@ struct DecayRow {
     lines: Vec<LineRow>,
 }
 
-#[derive(Deserialize)]
-struct LineRow {
-    energy_kev: f64,
-    percent: Measured,
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineRow {
+    pub energy_kev: f64,
+    /// Photons per 100 decays.
+    pub percent: Measured,
 }
 
 impl Catalogue {
+    pub fn built_in() -> &'static Self {
+        &BUILT_IN
+    }
+
+    /// The built-in tables with the ones `input` brings, which come first.
+    pub fn with(input: &Irradiation) -> Result<Self> {
+        let mut catalogue = BUILT_IN.clone();
+        for (symbol, element) in &input.elements {
+            catalogue.elements.insert(symbol.clone(), element.clone());
+        }
+        for (name, own) in &input.targets {
+            let weight = catalogue
+                .element(&own.element)
+                .map_err(|e| e.within(format_args!("[target.{name}]")))?
+                .weight
+                .value();
+            catalogue
+                .targets
+                .insert(name.clone(), own.target(name, weight / NEUTRON_WEIGHT));
+        }
+        Ok(catalogue)
+    }
+
+    pub fn element(&self, symbol: &str) -> Result<&Element> {
+        look_up(&self.elements, symbol, "element")
+    }
+
+    pub fn target(&self, name: &str) -> Result<&Target> {
+        look_up(&self.targets, name, "target")
+    }
+
+    pub fn decay(&self, nuclide: &str) -> Result<&Decay> {
+        look_up(&self.decays, nuclide, "radionuclide")
+    }
+
+    pub fn targets(&self) -> impl Iterator<Item = &Target> {
+        self.targets.values()
+    }
+
     fn read() -> Self {
         let targets: BTreeMap<String, TargetRow> = table(include_str!("../data/targets.toml"));
         let mut resonances: BTreeMap<String, ResonanceTable> =
             table(include_str!("../data/resonances.toml"));
         let decays: BTreeMap<String, DecayRow> = table(include_str!("../data/decay.toml"));
+        let decays: BTreeMap<String, Decay> = decays
+            .into_iter()
+            .map(|(name, row)| (name.clone(), row.named(&name)))
+            .collect();
         Self {
             elements: table(include_str!("../data/elements.toml")),
             targets: targets
                 .into_iter()
                 .map(|(name, row)| {
                     let resonances = resonances.remove(&name).expect("every target has a table");
-                    (name.clone(), row.with(name, resonances))
+                    let decay = decays[&row.product].clone();
+                    (name.clone(), row.with(name, resonances, decay))
                 })
                 .collect(),
-            decays: decays
-                .into_iter()
-                .map(|(name, row)| (name.clone(), row.named(&name)))
-                .collect(),
+            decays,
         }
     }
 }
@@ -171,8 +208,36 @@ fn table<T: for<'a> Deserialize<'a>>(text: &str) -> BTreeMap<String, T> {
     toml::from_str(text).expect("the embedded tables are valid")
 }
 
+impl OwnTarget {
+    fn target(&self, name: &str, mass_ratio: f64) -> Target {
+        let measured =
+            |value: Measured, quantity: &str| value.from_source(format!("{name} {quantity}"));
+        Target {
+            name: name.to_owned(),
+            element: self.element.clone(),
+            abundance: measured(self.abundance, "abundance"),
+            product: self.product.clone(),
+            decay: DecayRow {
+                half_life_s: self.half_life_s,
+                lines: self.lines.clone(),
+            }
+            .named(&self.product),
+            thermal: measured(self.thermal, "thermal cross section"),
+            integral: measured(self.integral, "resonance integral"),
+            westcott: self.westcott,
+            lines_kev: self.lines.iter().map(|line| line.energy_kev).collect(),
+            effective_energy_ev: measured(self.effective_energy_ev, "effective resonance energy"),
+            resonances: self
+                .resonances
+                .iter()
+                .map(|row| row.at_mass(mass_ratio))
+                .collect(),
+        }
+    }
+}
+
 impl TargetRow {
-    fn with(self, name: String, table: ResonanceTable) -> Target {
+    fn with(self, name: String, table: ResonanceTable, decay: Decay) -> Target {
         let energy = table.effective_energy_ev;
         Target {
             abundance: self.abundance.from_source(format!("{name} abundance")),
@@ -195,6 +260,7 @@ impl TargetRow {
             name,
             element: self.element,
             product: self.product,
+            decay,
             westcott: self.westcott,
             lines_kev: self.lines_kev,
         }
@@ -242,11 +308,11 @@ mod tests {
 
     #[test]
     fn every_target_leads_to_an_element_and_to_lines() {
-        for target in targets() {
-            element(&target.element).unwrap();
-            let decay = decay(&target.product).unwrap();
+        let catalogue = Catalogue::built_in();
+        for target in catalogue.targets() {
+            catalogue.element(&target.element).unwrap();
             for &energy in &target.lines_kev {
-                decay.line(energy).unwrap();
+                target.decay.line(energy).unwrap();
             }
         }
     }

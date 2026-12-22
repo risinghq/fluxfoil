@@ -37,15 +37,15 @@ pub fn read(
         }
         let energy_kev = decay.lines[main].energy_kev;
         let place = |e: Error| e.within(format_args!("{energy_kev:.1} keV"));
-        let (peak, held) = match *choice {
-            LineChoice::Automatic(_) => {
+        let (peak, held) = match choice.region() {
+            None => {
                 let mut order: Vec<usize> = (0..decay.lines.len()).collect();
                 order.swap(0, main);
                 let energies: Vec<f64> = order.iter().map(|i| decay.lines[*i].energy_kev).collect();
                 let (peak, held) = peak::find(spectrum, scale, &energies).map_err(place)?;
                 (peak, held.into_iter().map(|h| order[h]).collect())
             }
-            LineChoice::Manual { region, .. } => (
+            Some(region) => (
                 peak::measure(spectrum, region).map_err(place)?,
                 inside(region, scale, &decay.lines, main),
             ),
@@ -60,6 +60,13 @@ pub fn read(
             peak.net_sigma,
             format!("{label} {energy_kev:.1} keV counts"),
         );
+        let net = match choice.correction() {
+            None => net,
+            Some(correction) => {
+                let source = format!("{label} {energy_kev:.1} keV correction");
+                propagate([&net, &correction.from_source(source)], |[net, c]| net * c)
+            }
+        };
         readings.push(Reading {
             energy_kev,
             rate: at_start(&net, &intensity, spectrum, &decay.half_life),
