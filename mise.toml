@@ -31,10 +31,11 @@ description = "Write the spectra of the synthetic irradiation again"
 run = "cargo gc run --locked --example synthetic"
 
 [tasks.wasm]
-description = "Build the evaluation for the site into apps/site/src/wasm"
+description = "Build the evaluation for the site, and its result for the example, into apps/site/src/wasm"
 run = [
   "cargo gc build --locked --release -p fluxfoil-wasm --target wasm32-unknown-unknown",
   "wasm-bindgen --target web --out-dir apps/site/src/wasm target/wasm32-unknown-unknown/release/fluxfoil_wasm.wasm",
+  "cargo gc run --quiet --locked --release -p fluxfoil -- run crates/fluxfoil/examples/synthetic/irradiation.toml --json > apps/site/src/wasm/example.json",
 ]
 
 [tasks.site]

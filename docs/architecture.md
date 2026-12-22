@@ -52,3 +52,7 @@ that a person chooses never leave the browser.
 3. [results.tsx](../apps/site/src/results.tsx) shows it. It rounds and draws,
    and computes nothing: the counts around a peak and the sampled efficiency
    curve come from the library.
+
+The page opens on the synthetic irradiation. The build evaluates it with the
+command, so [example.ts](../apps/site/src/example.ts) has the result before the
+wasm loads. Its spectra load only when an evaluation needs them.
