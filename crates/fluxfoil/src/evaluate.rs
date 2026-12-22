@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::activity::{self, Reading};
 use crate::catalogue::{self, Decay};
-use crate::efficiency::{self, Curve, FittedPoint, Point};
+use crate::efficiency::{self, Curve, CurvePoint, FittedPoint, Point};
 use crate::error::{Error, Result};
 use crate::flux::{self, Flux, Probe};
 use crate::irradiation::{Calibration, Count, Irradiation, LineChoice, Monitor};
@@ -79,6 +79,7 @@ pub struct LineReport {
 pub struct EfficiencyReport {
     pub degree: usize,
     pub reduced_chi_squared: Option<f64>,
+    pub curve: Vec<CurvePoint>,
     pub points: Vec<FittedPoint>,
 }
 
@@ -131,6 +132,7 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> R
         efficiency: EfficiencyReport {
             degree: curve.degree(),
             reduced_chi_squared: curve.reduced_chi_squared,
+            curve: curve.sampled()?,
             points: curve.points,
         },
         warnings,
