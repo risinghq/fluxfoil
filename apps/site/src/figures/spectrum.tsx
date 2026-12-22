@@ -15,20 +15,19 @@ export interface Mark {
   label: string
 }
 
-/** A whole spectrum on a logarithmic scale. A click hands over the channel of
- * the highest count near it. */
+/** A whole spectrum on a logarithmic scale. With `onPick`, a click hands over the
+ * channel of the highest count near it. */
 export function SpectrumFigure(props: {
   label: string
   counts: number[]
   marks: Mark[]
-  onPick: (channel: number) => void
+  onPick?: (channel: number) => void
 }) {
   const [pointed, setPointed] = createSignal<number>()
   const top = () => 1.5 * Math.max(10, ...props.counts)
   const y = (count: number) =>
     BOTTOM - (Math.log(Math.max(count, 1)) / Math.log(top())) * (BOTTOM - TOP)
-  const decades = () =>
-    Array.from({ length: Math.floor(Math.log10(top())) + 1 }, (_, i) => 10 ** i)
+  const decades = () => Array.from({ length: Math.floor(Math.log10(top())) + 1 }, (_, i) => 10 ** i)
 
   return (
     <div class="spectrum">
@@ -50,7 +49,10 @@ export function SpectrumFigure(props: {
           const trace = () => {
             const perPixel = Math.max(1, props.counts.length / span())
             return Array.from({ length: Math.floor(props.counts.length / perPixel) }, (_, i) => {
-              const covered = props.counts.slice(Math.floor(i * perPixel), Math.floor((i + 1) * perPixel))
+              const covered = props.counts.slice(
+                Math.floor(i * perPixel),
+                Math.floor((i + 1) * perPixel),
+              )
               return `${x((i + 0.5) * perPixel + 0.5)},${y(Math.max(...covered))}`
             }).join(' ')
           }
@@ -75,7 +77,13 @@ export function SpectrumFigure(props: {
               <For each={props.marks}>
                 {(mark) => (
                   <>
-                    <line class="mark" x1={x(mark.channel)} x2={x(mark.channel)} y1={TOP - 6} y2={BOTTOM} />
+                    <line
+                      class="mark"
+                      x1={x(mark.channel)}
+                      x2={x(mark.channel)}
+                      y1={TOP - 6}
+                      y2={BOTTOM}
+                    />
                     <text
                       class="name"
                       x={Math.min(Math.max(x(mark.channel), LEFT + 20), width() - 28)}
@@ -94,16 +102,22 @@ export function SpectrumFigure(props: {
                   </text>
                 )}
               </For>
-              <rect
-                class="target"
-                x="0"
-                y="0"
-                width={width()}
-                height={BOTTOM}
-                onPointerMove={(event) => setPointed(highest(clamp(channelAt(event), props.counts.length)))}
-                onPointerLeave={() => setPointed(undefined)}
-                onClick={(event) => props.onPick(highest(clamp(channelAt(event), props.counts.length)))}
-              />
+              <Show when={props.onPick}>
+                <rect
+                  class="target"
+                  x="0"
+                  y="0"
+                  width={width()}
+                  height={BOTTOM}
+                  onPointerMove={(event) =>
+                    setPointed(highest(clamp(channelAt(event), props.counts.length)))
+                  }
+                  onPointerLeave={() => setPointed(undefined)}
+                  onClick={(event) =>
+                    props.onPick?.(highest(clamp(channelAt(event), props.counts.length)))
+                  }
+                />
+              </Show>
             </g>
           )
         }}

@@ -10,6 +10,11 @@ weight = [44.955907, 0.000004]
 density = 2.989
 absorption = 27.5
 
+[Ti]
+weight = [47.867, 0.001]
+density = 4.54
+absorption = 6.09
+
 [Mn]
 weight = [54.938043, 0.000002]
 density = 7.44
@@ -25,6 +30,11 @@ weight = [58.933194, 0.000003]
 density = 8.9
 absorption = 37.18
 
+[Ni]
+weight = [58.6934, 0.0004]
+density = 8.902
+absorption = 4.49
+
 [Cu]
 weight = [63.546, 0.003]
 density = 8.96
@@ -35,10 +45,20 @@ weight = [91.222, 0.003]
 density = 6.506
 absorption = 0.185
 
+[Nb]
+weight = [92.90637, 0.00001]
+density = 8.57
+absorption = 1.15
+
 [Mo]
 weight = [95.95, 0.01]
 density = 10.22
 absorption = 2.48
+
+[In]
+weight = [114.818, 0.001]
+density = 7.31
+absorption = 193.8
 
 [Au]
 weight = [196.966570, 0.000004]

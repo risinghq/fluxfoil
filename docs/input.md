@@ -17,9 +17,47 @@ The file is [TOML](https://toml.io). An unknown key is an error.
   plain number has no uncertainty.
 - A date is written `2026-01-15T12:00:00`. Without a time it is midnight. Give
   every date a UTC offset, as in `2026-01-15T12:00:00-05:00`, or none of them.
-- Spectra are TKA files, named relative to the folder of the input file. A TKA
-  file has one number per line: the live time and the real time in seconds, and
-  then the counts of channel 3 onwards.
+- Spectra and peak tables are named relative to the folder of the input file.
+
+## Spectra and peak tables
+
+Each count is one file. Its content tells its format, whatever its name is.
+
+| Format | Brings | Lacks |
+| --- | --- | --- |
+| Genie CNF | counts, times, start, energy scale | |
+| IAEA SPE | counts, and the times, start and energy scale when it has their blocks | |
+| TKA, one number per line: live time, real time, then the counts of channel 3 onwards | counts and times | start, energy scale |
+| Genie peak report, saved as text | peak areas, times, start | |
+| Table, as text or an Excel workbook | peak areas, and the times when it has them | start |
+
+What a file lacks goes in the input. What the input states replaces what the
+file says. CNF, SPE and Genie reports hold the local time of the computer, so
+the other dates need that same clock and no UTC offset.
+
+A table has one row for each peak, with its energy in keV, its net area and one
+standard uncertainty of that area:
+
+```text
+Live time (s); 3600
+Real time (s); 3650
+Energy (keV); Net area; Uncertainty
+411.8; 12345; 120
+```
+
+- The columns can be separated by tabs, semicolons, commas or spaces, and stand
+  in any order when they have titles, in English or Spanish. Without titles they
+  are the three above.
+- An uncertainty whose title has a `%` is a share of the area.
+- The decimal mark can be a point or a comma.
+- A workbook is read from the first sheet that holds such a table.
+- Each area belongs to one line. Leave out a peak that also holds the line of
+  another nuclide. Lines of one nuclide within 2 keV of the same row count as
+  summed in it. Leave out a row that sums lines farther apart.
+
+A Genie report can write the day or the month first. Its start is read when one
+of its dates allows only one of the two orders. Its uncertainties are divided by
+the number of sigmas it was printed with.
 
 ## Irradiation
 
@@ -41,16 +79,20 @@ The whole table is optional.
 
 ## Detector
 
-`energy_points` in `[detector]` lists pairs of an energy in keV and its
-channel, read off a spectrum. Two pairs give a straight scale, and three or more
-a parabola. A peak must lie within 2 keV of where the scale puts it.
+| Key in `[detector]` | Meaning |
+| --- | --- |
+| `energy_points` | pairs of an energy in keV and its channel, as in `[[121.78, 244], [1408.01, 2821]]`; the scale of each file when left out |
+| `continuum_channels` | channels on each side of a peak that give its continuum, 4 by default; `[4, 8]` for the left and the right |
+
+Two `energy_points` give a straight scale, and three or more a parabola. A peak
+must lie within 2 keV of where the scale puts it.
 
 | Key in `[detector.efficiency]` | Meaning |
 | --- | --- |
 | `source` | `{ nuclide = "Eu-152", activity_bq = [35000, 900], date = 2020-01-01 }`, from the certificate |
-| `spectrum` | the spectrum of the source |
-| `started` | when its count began |
-| `live`, `real` | counting times in seconds, to replace those in the spectrum |
+| `spectrum` | the [file](#spectra-and-peak-tables) of the source |
+| `started` | when its count began, unless the file says it |
+| `live`, `real` | counting times in seconds, unless the file says them |
 | `lines` | the lines to use; by default those with 2 % intensity or more |
 | `degree` | degree of the efficiency curve, 3 by default when there are enough lines |
 
@@ -63,7 +105,7 @@ Each monitor is a `[[monitor]]` table.
 | Key | Meaning |
 | --- | --- |
 | `name` | the name in the results |
-| `target` | the capturing nuclide, one of `fluxfoil targets` or of the [file itself](#nuclides-and-elements) |
+| `target` | what reacts: a capturing nuclide such as `"Au-197"`, or a threshold reaction such as `"Ni-58(n,p)"`; one of `fluxfoil targets` or of the [file itself](#nuclides-and-elements) |
 | `spectrum`, `started`, `live`, `real` | as for the calibration source |
 | `lines` | the lines to use; by default those of `fluxfoil targets` |
 | `mass_mg` | mass of the whole monitor, alloy included |
@@ -73,10 +115,15 @@ Each monitor is a `[[monitor]]` table.
 | `thickness_mm` | of a foil |
 | `diameter_mm` | of a wire or sphere, or of a round foil whose thickness should come from its mass |
 | `shielding` | known factors, instead of a shape: `{ thermal = [0.99, 0.01], resonance = [0.85, 0.03] }` |
+| `cadmium` | for a monitor irradiated under cadmium, its [transmission factor](theory.md#cadmium-covers), as in `[0.991, 0.005]` |
 
 A monitor without a `shape` or `shielding` gets no self-shielding correction,
 and `run` warns about it. A short cylinder is none of the three shapes, so its
 factors go in `shielding`.
+
+A threshold reaction gives the [fast flux](theory.md#fast-flux). It takes no
+`shape`, `shielding` or `cadmium`, and does not count among the monitors that the
+thermal and epithermal fluxes need.
 
 ## Lines
 
@@ -87,15 +134,18 @@ lines = [889.3, { kev = 1120.5, region = [2232, 2247], correction = [1.02, 0.01]
 ```
 
 - `region` is the channels to sum, when the automatic region is not the right
-  one. Both ends belong to it. Four channels on each side give the continuum.
-  The results print the region of every peak.
+  one. Both ends belong to it. The results print the region of every peak.
+- `continuum` replaces `continuum_channels` of the detector for this line.
 - `correction` multiplies the net area of the peak. It is for an effect that is
   not in the calculation, such as coincidence summing, absorption in the sample
   or a count at another distance.
 
+A file of peak areas has no channels, so its lines take only a `correction`. Its
+usual lines are those the table lists.
+
 ## Nuclides and elements
 
-A `[target.NAME]` table gives the data of a nuclide that the
+A `[target.NAME]` table gives the data of a capturing nuclide that the
 [catalogue](catalogue.md) lacks, and a monitor then names it as its `target`.
 With the name of a listed nuclide, the table replaces it.
 
@@ -124,7 +174,8 @@ An `[element.SYMBOL]` table does the same for an element.
 
 ## Results
 
-`run` prints the two fluxes, their ratio and alpha, and then the inputs behind
+`run` prints the two fluxes, their ratio and alpha, the fast flux from each
+threshold monitor with its median energy, and then the inputs behind
 the uncertainty of each flux with their share of the variance. Below them are the
 peaks, the activity, the reaction rate and the self-shielding factors of each
 monitor, and the points of the efficiency curve. With more monitors than

@@ -2,8 +2,8 @@ import type { Evaluation } from './evaluation'
 import type { Input } from './measurement'
 import init, {
   evaluate as run,
+  read_file,
   read_input,
-  read_spectrum,
   targets as listTargets,
 } from './wasm/fluxfoil_wasm'
 
@@ -13,20 +13,42 @@ export const ready = init()
 export interface Target {
   name: string
   element: string
-  lines_kev: number[]
+  /** Reacts only with fast neutrons. */
+  fast: boolean
 }
 
-export interface Spectrum {
-  live: number
-  real: number
+/** What a file says about one count. A part it does not have is null. */
+export interface CountFile {
+  format: string
+  started: string | null
+  live: number | null
+  real: number | null
   /** The first belongs to channel 1. */
-  counts: number[]
+  counts: number[] | null
+  areas: { energy_kev: number; net: number; net_sigma: number }[] | null
+  /** Where the file's own energy scale puts `LANDMARKS`. */
+  channels: number[] | null
+}
+
+/** Strong lines of Eu-152 that span its spectrum, in keV. */
+export const LANDMARKS = [121.78, 344.28, 1408.01]
+
+export type Files = Record<string, Uint8Array<ArrayBuffer>>
+
+const opened = new WeakMap<Uint8Array, CountFile>()
+
+/** Throws when `bytes` is of no known format. */
+export function readFile(bytes: Uint8Array): CountFile {
+  const known = opened.get(bytes)
+  if (known) return known
+  const file: CountFile = JSON.parse(read_file(bytes, new Float64Array(LANDMARKS)))
+  opened.set(bytes, file)
+  return file
 }
 
 export const targets = (): Target[] => JSON.parse(listTargets())
 export const readInput = (text: string): Input => JSON.parse(read_input(text))
-export const readSpectrum = (text: string): Spectrum => JSON.parse(read_spectrum(text))
 
-export function evaluate(input: string, spectra: Record<string, string>): Evaluation {
-  return JSON.parse(run(input, Object.keys(spectra), Object.values(spectra)))
+export function evaluate(input: string, files: Files): Evaluation {
+  return JSON.parse(run(input, Object.keys(files), Object.values(files)))
 }

@@ -7,10 +7,11 @@ import { result } from '../session'
 export function PeaksPage() {
   const monitors = () => result().evaluation.monitors
   const residuals = () => result().evaluation.flux.residuals
+  const fitted = () => residuals().some((residual) => residual !== null)
   return (
     <Page
       title="Peaks and rates"
-      lead="The filled part of each peak is its net area above the continuum. It gives the rate at which the atoms of that monitor captured neutrons."
+      lead="The filled part of each peak is its net area above the continuum. It gives the rate at which the atoms of that monitor reacted."
     >
       <Provenance />
       <div class="surface">
@@ -29,8 +30,9 @@ export function PeaksPage() {
 
       <h2>Reaction rates</h2>
       <p>
-        A shielding factor below 1 means the monitor's surface kept neutrons from its inside.
-        <Show when={residuals().length > 0}>
+        A shielding factor below 1 means the monitor's surface kept slow neutrons from its inside.
+        It does not apply to a monitor of fast neutrons.
+        <Show when={fitted()}>
           {' '}
           The last column is how far each monitor lies from the fitted flux, in standard
           uncertainties.
@@ -44,7 +46,7 @@ export function PeaksPage() {
               <th scope="col">Per atom (s⁻¹)</th>
               <th scope="col">Thermal shielding</th>
               <th scope="col">Resonance shielding</th>
-              <Show when={residuals().length > 0}>
+              <Show when={fitted()}>
                 <th scope="col">From the fit</th>
               </Show>
             </tr>
@@ -54,15 +56,19 @@ export function PeaksPage() {
               {(monitor, i) => (
                 <tr>
                   <th scope="row">
-                    {monitor.name} <span>{monitor.target}</span>
+                    {monitor.name}{' '}
+                    <span>
+                      {monitor.target}
+                      {monitor.cadmium ? ' under cadmium' : ''}
+                    </span>
                   </th>
                   <td>
                     <Quantity of={monitor.rate} />
                   </td>
-                  <td>{monitor.thermal_shielding.value.toFixed(4)}</td>
-                  <td>{monitor.resonance_shielding.value.toFixed(4)}</td>
-                  <Show when={residuals().length > 0}>
-                    <td>{signed(residuals()[i()].toFixed(1))}</td>
+                  <td>{monitor.shielding?.thermal.value.toFixed(4)}</td>
+                  <td>{monitor.shielding?.resonance.value.toFixed(4)}</td>
+                  <Show when={fitted()}>
+                    <td>{signed(residuals()[i()]?.toFixed(1) ?? '')}</td>
                   </Show>
                 </tr>
               )}

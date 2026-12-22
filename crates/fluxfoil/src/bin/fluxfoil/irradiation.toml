@@ -1,5 +1,6 @@
 # A value with its standard uncertainty is written [value, uncertainty].
-# Spectrum files are read from the folder of this file.
+# Spectra are read from the folder of this file: CNF, SPE or TKA, or a table of
+# peak areas.
 name = "Position 1"
 
 [irradiation]
@@ -11,7 +12,8 @@ seconds = 300
 alpha = 0
 
 [detector]
-# Energy in keV and channel of a few peaks.
+# Energy in keV and channel of a few peaks. CNF and SPE files bring their own, and
+# also when counting began, so `energy_points` and `started` can go.
 energy_points = [[121.78, 244], [778.90, 1561], [1408.01, 2821]]
 
 [detector.efficiency]

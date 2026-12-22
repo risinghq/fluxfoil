@@ -3,13 +3,16 @@
 use std::collections::HashMap;
 use std::f64::consts::{LN_2, PI};
 
-use fluxfoil::catalogue::{Catalogue, Decay, Target};
+use fluxfoil::catalogue::{Capture, Catalogue, Decay, Reaction};
+use fluxfoil::irradiation::Monitor;
 use fluxfoil::{Error, Irradiation, Result};
 use toml::value::Datetime;
 
 pub const THERMAL: f64 = 5.0e11;
 pub const EPITHERMAL: f64 = 1.0e10;
 pub const ALPHA: f64 = 0.08;
+/// Of fission neutrons.
+pub const FAST: f64 = 2.0e11;
 
 const LIVE: f64 = 20_000.0;
 const REAL: f64 = 20_400.0;
@@ -24,7 +27,7 @@ pub fn simulate(
     let mut files = HashMap::new();
     let calibration = &input.detector.efficiency;
     let source = &calibration.source;
-    let age = seconds(&calibration.started) - seconds(&source.date);
+    let age = began(calibration.started.as_ref())? - seconds(&source.date);
     let decay = catalogue.decay(&source.nuclide)?;
     let activity = source.activity_bq.value() * remaining(decay, age);
     let text = spectrum(decay, activity, &mut noise);
@@ -42,8 +45,12 @@ pub fn simulate(
         };
         let atoms = monitor.mass_mg.value() * 1e-3 * fraction * AVOGADRO * target.abundance.value
             / element.weight.value();
-        let cooling = seconds(&monitor.started) - seconds(&input.irradiation.end);
-        let activity = rate_per_atom(target)
+        let cooling = began(monitor.started.as_ref())? - seconds(&input.irradiation.end);
+        let rate = match &target.reaction {
+            Reaction::Capture(capture) => capture_rate(capture, monitor),
+            Reaction::Threshold(threshold) => 1e-24 * threshold.average.value * FAST,
+        };
+        let activity = rate
             * atoms
             * (1.0 - remaining(&target.decay, input.irradiation.seconds))
             * remaining(&target.decay, cooling);
@@ -53,14 +60,23 @@ pub fn simulate(
     Ok(files)
 }
 
-/// The rate the model of docs/theory.md predicts, written out on its own and
-/// without self-shielding.
-fn rate_per_atom(target: &Target) -> f64 {
-    let (s0, i0) = (target.thermal.value, target.integral.value);
+fn began(started: Option<&Datetime>) -> Result<f64> {
+    let started = started.ok_or_else(|| Error::new("a count has no `started`"))?;
+    Ok(seconds(started))
+}
+
+/// The rate per atom that the model of docs/theory.md predicts, written out on
+/// its own and without self-shielding.
+fn capture_rate(capture: &Capture, monitor: &Monitor) -> f64 {
+    let (s0, i0) = (capture.thermal.value, capture.integral.value);
     let tail = 0.429 * s0;
-    let epithermal = (i0 - tail) / target.effective_energy_ev.value.powf(ALPHA)
+    let resonances = (i0 - tail) / capture.effective_energy_ev.value.powf(ALPHA)
         + tail / ((2.0 * ALPHA + 1.0) * 0.55_f64.powf(ALPHA));
-    1e-24 * (target.westcott * s0 * THERMAL + epithermal * EPITHERMAL)
+    let epithermal = 1e-24 * resonances * EPITHERMAL;
+    match &monitor.cadmium {
+        Some(passed) => passed.value() * epithermal,
+        None => 1e-24 * capture.westcott * s0 * THERMAL + epithermal,
+    }
 }
 
 fn efficiency(kev: f64) -> f64 {

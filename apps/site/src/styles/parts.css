@@ -109,6 +109,11 @@
     transform: scale(0.97);
   }
 
+  button:disabled {
+    color: var(--muted);
+    cursor: default;
+  }
+
   .primary {
     border-color: transparent;
     background: var(--ink);
@@ -208,6 +213,13 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
+  }
+
+  .stats .aside {
+    color: var(--muted);
+    font-size: var(--t-small);
+    font-weight: 400;
+    letter-spacing: normal;
   }
 
   .stats .minor dd {

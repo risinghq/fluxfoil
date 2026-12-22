@@ -12,8 +12,7 @@ pub fn run(file: &Path, json: bool) -> Result<(), String> {
     let text = fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let input = Irradiation::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     let folder = file.parent().unwrap_or(Path::new(""));
-    let load =
-        |name: &str| fs::read_to_string(folder.join(name)).map_err(|e| Error::new(e.to_string()));
+    let load = |name: &str| fs::read(folder.join(name)).map_err(|e| Error::new(e.to_string()));
     let evaluation = fluxfoil::evaluate(&input, load).map_err(|e| e.to_string())?;
 
     for warning in &evaluation.warnings {
@@ -35,13 +34,14 @@ fn print(evaluation: &Evaluation) {
         println!("\n{HEADING}Another solution that fits{HEADING:#}");
         flux(other);
     }
+    fast(&evaluation.monitors);
     println!("\n{HEADING}Uncertainty{HEADING:#}");
     budget("thermal", &evaluation.flux.thermal_budget);
     budget("epithermal", &evaluation.flux.epithermal_budget);
 
     println!("\n{HEADING}Monitors{HEADING:#}");
     for (i, monitor) in evaluation.monitors.iter().enumerate() {
-        print_monitor(monitor, evaluation.flux.residuals.get(i));
+        print_monitor(monitor, evaluation.flux.residuals[i]);
     }
 
     let curve = &evaluation.efficiency;
@@ -70,6 +70,24 @@ fn flux(flux: &FluxReport) {
     println!("  alpha       {}", figure(&flux.alpha));
 }
 
+fn fast(monitors: &[MonitorReport]) {
+    let fast: Vec<_> = monitors
+        .iter()
+        .filter_map(|m| Some((&m.target, m.fast.as_ref()?)))
+        .collect();
+    if fast.is_empty() {
+        return;
+    }
+    println!("\n{HEADING}Fast flux of fission neutrons{HEADING:#}");
+    for (target, fast) in fast {
+        println!(
+            "  {target:12}{} /cm² s, half above {:.1} MeV",
+            figure(&fast.flux),
+            fast.median_mev
+        );
+    }
+}
+
 fn budget(name: &str, shares: &[Share]) {
     println!("  {name}");
     let counted = shares.iter().filter(|share| share.fraction >= 0.01);
@@ -78,28 +96,34 @@ fn budget(name: &str, shares: &[Share]) {
     }
 }
 
-fn print_monitor(monitor: &MonitorReport, residual: Option<&f64>) {
+fn print_monitor(monitor: &MonitorReport, residual: Option<f64>) {
     println!(
         "  {HEADING}{}{HEADING:#} ({})",
         monitor.name, monitor.target
     );
     for line in &monitor.lines {
+        let channels = line.peak.summed.as_ref().map_or(String::new(), |summed| {
+            format!(" in {} to {}", summed.region.first, summed.region.last)
+        });
         println!(
-            "    {:.1} keV  {:.0} ± {:.0} counts in {} to {}, {} Bq",
+            "    {:.1} keV  {:.0} ± {:.0} counts{channels}, {} Bq",
             line.energy_kev,
             line.peak.net,
             line.peak.net_sigma,
-            line.peak.region.first,
-            line.peak.region.last,
             figure(&line.activity)
         );
     }
     println!("    activity at the end  {} Bq", figure(&monitor.activity));
     println!("    reactions per atom   {} /s", figure(&monitor.rate));
-    println!(
-        "    self-shielding       thermal {:.4}, resonance {:.4}",
-        monitor.thermal_shielding.value, monitor.resonance_shielding.value
-    );
+    if let Some(shielding) = &monitor.shielding {
+        println!(
+            "    self-shielding       thermal {:.4}, resonance {:.4}",
+            shielding.thermal.value, shielding.resonance.value
+        );
+    }
+    if let Some(cadmium) = &monitor.cadmium {
+        println!("    under cadmium        {}", figure(cadmium));
+    }
     if let Some(residual) = residual {
         println!("    from the fit         {residual:+.1} standard uncertainties");
     }

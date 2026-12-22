@@ -15,15 +15,20 @@ When another line of the same nuclide falls so close that its region or
 continuum would touch this one, the region grows to hold both, and their
 intensities are added.
 
-The continuum under the peak goes from the mean of the four channels on the
-left to the mean of the four on the right. It falls in proportion to the counts
+The continuum under the peak goes from the mean of the $n_L$ channels on the
+left to the mean of the $n_R$ on the right, four on each side unless the
+[input](input.md#detector) says otherwise. It falls in proportion to the counts
 summed so far, because the step under a peak comes from the photons of the peak
 itself. With $G$ counts in a region of $n$ channels, and $L$ and $R$ counts in
-the four channels on each side, the variance of the net area is
+the channels of each side, the variance of the net area is
 
-$$u^2 = G + \left(\frac{n}{8}\right)^2 (L + R)$$
+$$u^2 = G + \left(\frac{n}{2}\right)^2
+\left(\frac{L}{n_L^2} + \frac{R}{n_R^2}\right)$$
 
 A net area below three standard uncertainties is not accepted as a peak.
+
+A file of peak areas skips these steps. The area of a line is the nearest one
+within 2 keV.
 
 ## Efficiency
 
@@ -130,6 +135,51 @@ warning names any other whose $\chi^2$ is within 9 of it.
 Monitors tell the two fluxes apart by their ratio $I_0 / \sigma_0$, so a set
 needs both ends of it: Au-197 or Zr-96 with a high ratio, and Mn-55, Co-59 or
 Sc-45 with a low one.
+
+## Cadmium covers
+
+A cadmium cover stops the thermal neutrons, so a monitor under it measures the
+epithermal flux alone:
+
+$$R_{Cd} = F_{Cd}\, \varphi_{epi} \left[ \ldots \right]$$
+
+with the same bracket as above. The convention puts the cut-off at 0.55 eV, for a
+cover 1 mm thick around a small sample
+([Trkov 2005](https://www-nds.iaea.org/naa/rcm1/NucReacNAA.pdf), section 2.3). The
+transmission factor $F_{Cd}$ corrects for what the cover does above it. For most
+nuclides it is 1. It is 0.991 for Au-197, as in the measurements of Farina Arbocco
+et al. (2014) in [EXFOR 23260](https://www-nds.iaea.org/nrdc/exfor-master/entry/2/23260.txt).
+A nuclide with a resonance where cadmium has one can be far from 1, such as Cd-114
+with 0.40 in the same entry. The factor is an input for that reason.
+
+A test compares the ratio of the rates without and with a cover to those that
+Trkov lists for the Thetis reactor, in his Table 3.
+
+## Fast flux
+
+A threshold reaction needs neutrons of a few MeV. Its rate gives
+
+$$\varphi_{fast} = \frac{R}{\bar\sigma}$$
+
+where $\bar\sigma$ is the mean cross section over the spectrum of the neutrons
+that thermal fission of U-235 emits. The result is the flux of unmoderated fission
+neutrons that would cause the rate. It is not the flux above some energy, and the
+real spectrum at a position differs from that of fission. Monitors with different
+median energies then disagree, and the difference shows how the spectrum changed.
+
+The median energy is the one above which half of the reactions happen in the
+fission spectrum. The fast flux is computed for each monitor and does not enter
+the fit of the other two.
+
+Some products have a second origin, which the calculation leaves out:
+
+- Mn-56 also comes from capture in Mn-55. Iron with traces of manganese gives too
+  high a rate for Fe-56(n,p).
+- Na-24 also comes from capture in Na-23, so Al-27(n,a) needs aluminium free of
+  sodium.
+- Sc-46 also comes from Ti-47 by (n,np), and from capture in Sc-45.
+- Co-58 comes partly through Co-58m, with a half-life of 9 hours. Count nickel a
+  few days after the irradiation, when it has decayed.
 
 ## Uncertainty
 

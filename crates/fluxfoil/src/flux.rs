@@ -1,9 +1,10 @@
-//! Thermal and epithermal flux from the reaction rates of two or more
-//! monitors. docs/theory.md, "Flux", states the model and its conventions.
+//! Thermal and epithermal flux from the capture rates of two or more monitors.
+//! docs/theory.md, "Flux", states the model and its conventions.
 
-use crate::catalogue::Target;
+use crate::catalogue::Capture;
 use crate::error::{Error, Result};
 use crate::linear;
+use crate::sample::Shielding;
 use crate::uncertain::{Uncertain, propagate};
 
 /// Lower limit of the epithermal range, in eV.
@@ -22,11 +23,13 @@ const COMPARABLE: f64 = 9.0;
 
 /// What the flux calculation needs from one monitor.
 pub struct Probe<'a> {
-    pub target: &'a Target,
+    pub capture: &'a Capture,
     /// Reactions per target atom and second.
     pub rate: Uncertain,
-    pub thermal_shielding: Uncertain,
-    pub resonance_shielding: Uncertain,
+    pub shielding: Shielding,
+    /// The share of the epithermal reactions that a cadmium cover lets
+    /// through. A bare monitor has none.
+    pub cadmium: Option<Uncertain>,
 }
 
 #[derive(Clone, Debug)]
@@ -45,7 +48,7 @@ pub struct Flux {
 pub fn solve(probes: &[Probe], alpha: &Uncertain) -> Result<Flux> {
     if probes.len() < 2 {
         return Err(Error::new(
-            "the thermal and the epithermal flux need two or more monitors",
+            "the thermal and the epithermal flux need two or more capture monitors",
         ));
     }
     let mut variance: Vec<f64> = probes.iter().map(|p| p.rate.variance()).collect();
@@ -64,7 +67,7 @@ pub fn solve(probes: &[Probe], alpha: &Uncertain) -> Result<Flux> {
 pub fn solve_with_alpha(probes: &[Probe]) -> Result<Vec<Flux>> {
     if probes.len() < 3 {
         return Err(Error::new(
-            "fitting alpha needs three or more monitors; give `alpha` a value under [flux]",
+            "fitting alpha needs three or more capture monitors; give `alpha` a value under [flux]",
         ));
     }
     let start: Vec<f64> = probes.iter().map(|p| p.rate.variance()).collect();
@@ -128,17 +131,20 @@ struct State {
 impl Probe<'_> {
     /// Rate per unit thermal flux and per unit epithermal flux.
     fn row(&self, alpha: f64) -> Vec<f64> {
-        let t = self.target;
-        response(
-            self.thermal_shielding.value,
-            self.resonance_shielding.value,
-            t.westcott,
-            t.thermal.value,
-            t.integral.value,
-            t.effective_energy_ev.value,
+        let c = self.capture;
+        let [thermal, epithermal] = response(
+            self.shielding.thermal.value,
+            self.shielding.resonance.value,
+            c.westcott,
+            c.thermal.value,
+            c.integral.value,
+            c.effective_energy_ev.value,
             alpha,
-        )
-        .to_vec()
+        );
+        match &self.cadmium {
+            None => vec![thermal, epithermal],
+            Some(passed) => vec![0.0, passed.value * epithermal],
+        }
     }
 
     fn row_with_slope(&self, state: &State) -> Vec<f64> {
@@ -151,21 +157,28 @@ impl Probe<'_> {
 
     /// Measured minus expected rate, with every uncertainty that enters it.
     fn residual(&self, state: &State, alpha: &Uncertain) -> Uncertain {
-        let t = self.target;
+        let c = self.capture;
+        let bare = Uncertain::exact(1.0);
+        let thermal_flux = match self.cadmium {
+            None => state.thermal,
+            Some(_) => 0.0,
+        };
         propagate(
             [
                 &self.rate,
-                &self.thermal_shielding,
-                &self.resonance_shielding,
-                &t.thermal,
-                &t.integral,
-                &t.effective_energy_ev,
+                &self.shielding.thermal,
+                &self.shielding.resonance,
+                self.cadmium.as_ref().unwrap_or(&bare),
+                &c.thermal,
+                &c.integral,
+                &c.effective_energy_ev,
                 alpha,
             ],
             |[
                 rate,
                 thermal_g,
                 resonance_g,
+                passed,
                 thermal,
                 integral,
                 energy,
@@ -174,13 +187,13 @@ impl Probe<'_> {
                 let [a, b] = response(
                     thermal_g,
                     resonance_g,
-                    t.westcott,
+                    c.westcott,
                     thermal,
                     integral,
                     energy,
                     alpha,
                 );
-                rate - a * state.thermal - b * state.epithermal
+                rate - a * thermal_flux - passed * b * state.epithermal
             },
         )
     }
@@ -300,4 +313,56 @@ fn minimum(mut low: f64, mut high: f64, f: impl Fn(f64) -> f64) -> f64 {
         }
     }
     (low + high) / 2.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::{Catalogue, Reaction};
+
+    /// Thermal over epithermal flux in the Thetis reactor, where alpha is
+    /// 0.0757. docs/theory.md, "Cadmium covers", has the source.
+    const FLUX_RATIO: [f64; 2] = [159.9, 5.2];
+
+    #[test]
+    fn cadmium_ratios_match_the_measured_ones() {
+        let state = State {
+            thermal: FLUX_RATIO[0],
+            epithermal: 1.0,
+            alpha: 0.0757,
+        };
+        let catalogue = Catalogue::built_in();
+        for (target, passed, measured) in [
+            ("Au-197", 0.991, 12.71),
+            ("Mn-55", 1.0, 203.2),
+            ("Co-59", 1.0, 114.7),
+            ("Mo-98", 1.0, 5.433),
+            ("Zr-94", 1.0, 57.16),
+            ("Zr-96", 1.0, 2.006),
+        ] {
+            let Reaction::Capture(capture) = &catalogue.target(target).unwrap().reaction else {
+                panic!("{target} captures neutrons");
+            };
+            let rate = |cadmium: Option<f64>| {
+                let probe = Probe {
+                    capture,
+                    rate: Uncertain::exact(1.0),
+                    shielding: Shielding {
+                        thermal: Uncertain::exact(1.0),
+                        resonance: Uncertain::exact(1.0),
+                    },
+                    cadmium: cadmium.map(Uncertain::exact),
+                };
+                let row = probe.row(state.alpha);
+                row[0] * state.thermal + row[1] * state.epithermal
+            };
+            let ratio = rate(None) / rate(Some(passed));
+            let integral = capture.integral.sigma() / capture.integral.value;
+            let limit = 2.0 * integral.hypot(FLUX_RATIO[1] / FLUX_RATIO[0]);
+            assert!(
+                (ratio / measured - 1.0).abs() < limit,
+                "{target}: {ratio} for {measured}"
+            );
+        }
+    }
 }

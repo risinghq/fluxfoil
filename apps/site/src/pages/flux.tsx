@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import type { Flux, Share } from '../evaluation'
+import type { Flux, Monitor, Share } from '../evaluation'
 import { NeutronFigure } from '../figures/neutrons'
 import { download } from '../files'
 import { percent } from '../format'
@@ -15,13 +15,14 @@ export function FluxPage() {
     <Page title="Flux" lead={evaluation().name}>
       <Provenance />
       <div class="surface hero">
-        <NeutronFigure flux={evaluation().flux} />
+        <NeutronFigure flux={evaluation().flux} fast={typicalFast(evaluation().monitors)} />
       </div>
       <FluxFigures flux={evaluation().flux} />
+      <FastFigures monitors={evaluation().monitors} />
       <Show when={!result().own}>
         <p class="note">
           The spectra were computed for a thermal flux of 5 × 10<sup>11</sup>, an epithermal flux of
-          1 × 10<sup>10</sup> and an alpha of 0.08.
+          1 × 10<sup>10</sup>, an alpha of 0.08 and a fast flux of 2 × 10<sup>11</sup>.
         </p>
       </Show>
 
@@ -107,6 +108,42 @@ function FluxFigures(props: { flux: Flux }) {
         </dd>
       </div>
     </dl>
+  )
+}
+
+/** The fast flux from the monitor that sees the widest part of it. */
+function typicalFast(monitors: Monitor[]): number | undefined {
+  const seen = monitors.flatMap(({ fast }) => fast ?? [])
+  return seen.sort((a, b) => a.median_mev - b.median_mev)[0]?.flux.value
+}
+
+function FastFigures(props: { monitors: Monitor[] }) {
+  const seen = () => props.monitors.filter((monitor) => monitor.fast)
+  return (
+    <Show when={seen().length > 0}>
+      <h2>Fast flux</h2>
+      <p>
+        The flux of neutrons fresh from fission that would give each of these monitors its rate.
+      </p>
+      <dl class="stats">
+        <For each={seen()}>
+          {(monitor) => (
+            <div>
+              <dt>
+                From {monitor.name}, {monitor.target} (cm⁻² s⁻¹)
+              </dt>
+              <dd>
+                <Quantity of={monitor.fast!.flux} />
+              </dd>
+              <dd class="aside">
+                Half of its reactions come from neutrons above{' '}
+                {monitor.fast!.median_mev.toFixed(1)} MeV.
+              </dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </Show>
   )
 }
 

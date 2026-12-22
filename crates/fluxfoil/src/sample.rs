@@ -2,7 +2,9 @@
 
 use std::f64::consts::PI;
 
-use crate::catalogue::{Catalogue, Target};
+use serde::Serialize;
+
+use crate::catalogue::{Capture, Catalogue, Target};
 use crate::error::{Error, Result};
 use crate::irradiation::{Monitor, ShapeKind};
 use crate::shielding::{self, Shape};
@@ -11,19 +13,27 @@ use crate::uncertain::{Measured, Uncertain, propagate};
 const AVOGADRO: f64 = 6.022_140_76e23;
 const BARN: f64 = 1e-24;
 
-pub struct Sample {
-    pub atoms: Uncertain,
-    pub thermal_shielding: Uncertain,
-    pub resonance_shielding: Uncertain,
+/// The material of a monitor.
+pub struct Sample<'a> {
+    catalogue: &'a Catalogue,
+    monitor: &'a Monitor,
+    target: &'a Target,
+    /// Mass fraction of each element.
+    composition: Vec<(String, Uncertain)>,
+    /// Target atoms.
+    per_gram: Uncertain,
 }
 
-impl Sample {
-    pub fn new(
-        catalogue: &Catalogue,
-        monitor: &Monitor,
-        target: &Target,
-        neutron_temperature_k: f64,
-    ) -> Result<Self> {
+/// What is left of the thermal and of the resonance reactions once the monitor
+/// shades itself, 1 for none lost.
+#[derive(Clone, Debug, Serialize)]
+pub struct Shielding {
+    pub thermal: Uncertain,
+    pub resonance: Uncertain,
+}
+
+impl<'a> Sample<'a> {
+    pub fn new(catalogue: &'a Catalogue, monitor: &'a Monitor, target: &'a Target) -> Result<Self> {
         let composition = composition(monitor, target);
         let Some((_, fraction)) = composition.iter().find(|(e, _)| *e == target.element) else {
             return Err(Error::new(format!(
@@ -31,55 +41,66 @@ impl Sample {
                 target.element, target.name
             )));
         };
-        let element = catalogue.element(&target.element)?;
-        let weight = element
+        let weight = catalogue
+            .element(&target.element)?
             .weight
             .from_source(format!("{} atomic weight", target.element));
         let per_gram = propagate(
             [fraction, &target.abundance, &weight],
             |[fraction, abundance, weight]| AVOGADRO * fraction * abundance / weight,
         );
-        let mass = monitor
-            .mass_mg
-            .from_source(format!("{} mass", monitor.name));
-        let atoms = propagate([&mass, &per_gram], |[mass, n]| mass * 1e-3 * n);
+        Ok(Self {
+            catalogue,
+            monitor,
+            target,
+            composition,
+            per_gram,
+        })
+    }
 
-        if let Some(factors) = &monitor.shielding {
+    /// Target atoms in the monitor.
+    pub fn atoms(&self) -> Uncertain {
+        let mass = self
+            .monitor
+            .mass_mg
+            .from_source(format!("{} mass", self.monitor.name));
+        propagate([&mass, &self.per_gram], |[mass, n]| mass * 1e-3 * n)
+    }
+
+    pub fn shielding(&self, capture: &Capture, neutron_temperature_k: f64) -> Result<Shielding> {
+        if let Some(factors) = &self.monitor.shielding {
             let factor = |value: Measured, kind: &str| {
-                value.from_source(format!("{} {kind} self-shielding", monitor.name))
+                value.from_source(format!("{} {kind} self-shielding", self.monitor.name))
             };
-            return Ok(Self {
-                atoms,
-                thermal_shielding: factor(factors.thermal, "thermal"),
-                resonance_shielding: factor(factors.resonance, "resonance"),
+            return Ok(Shielding {
+                thermal: factor(factors.thermal, "thermal"),
+                resonance: factor(factors.resonance, "resonance"),
             });
         }
-        let density = match monitor.density {
+        let density = match self.monitor.density {
             Some(density) => density,
-            None => mixed_density(catalogue, &composition)?,
+            None => mixed_density(self.catalogue, &self.composition)?,
         };
-        let Some(shape) = shape(monitor, density)? else {
-            return Ok(Self {
-                atoms,
-                thermal_shielding: Uncertain::exact(1.0),
-                resonance_shielding: Uncertain::exact(1.0),
+        let Some(shape) = shape(self.monitor, density)? else {
+            return Ok(Shielding {
+                thermal: Uncertain::exact(1.0),
+                resonance: Uncertain::exact(1.0),
             });
         };
-        if target.resonances.is_empty() {
+        if capture.resonances.is_empty() {
             return Err(Error::new(format!(
                 "{} has no `resonances`, which self-shielding needs; add them, or give the \
                  factors in `shielding` in place of the shape",
-                target.name
+                self.target.name
             )));
         }
         let absorption = density
-            * absorption_per_gram(catalogue, &composition)?
+            * absorption_per_gram(self.catalogue, &self.composition)?
             * shielding::maxwellian_mean(neutron_temperature_k);
-        let target_density = propagate([&per_gram], |[n]| n * density * BARN);
-        Ok(Self {
-            atoms,
-            thermal_shielding: Uncertain::exact(shielding::thermal(shape, absorption)),
-            resonance_shielding: shielding::resonance(shape, &target_density, &target.resonances),
+        let target_density = propagate([&self.per_gram], |[n]| n * density * BARN);
+        Ok(Shielding {
+            thermal: Uncertain::exact(shielding::thermal(shape, absorption)),
+            resonance: shielding::resonance(shape, &target_density, &capture.resonances),
         })
     }
 }

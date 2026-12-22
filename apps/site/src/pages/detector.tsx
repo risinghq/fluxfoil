@@ -1,9 +1,10 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
-import { readSpectrum } from '../engine'
-import { CountingOptions, Input, Measured, ProblemText, Select } from '../fields'
+import { createSignal, For, Match, Show, Switch } from 'solid-js'
+import { type CountFile, LANDMARKS } from '../engine'
+import { CountingOptions, Input, Measured, ProblemText, Select, Started } from '../fields'
 import { type Mark, SpectrumFigure } from '../figures/spectrum'
 import type { Calibration } from '../measurement'
-import { change, files, measurement } from '../session'
+import { parse } from '../number'
+import { change, measurement, opened, scale } from '../session'
 import { StepPage } from '../step'
 
 export function DetectorPage() {
@@ -16,8 +17,29 @@ export function DetectorPage() {
       title="Detector"
       lead="The calibration source tells which channel belongs to which energy, and how many photons the detector catches."
     >
-      <h2>Energy scale</h2>
-      <EnergyScale />
+      <Show when={scale() !== 'not needed'}>
+        <h2>Energy scale</h2>
+        <Switch>
+          <Match when={scale() === 'missing'}>
+            <EnergyScale />
+          </Match>
+          <Match when={scale() === 'in the files'}>
+            <ScaleInFiles />
+          </Match>
+        </Switch>
+        <details class="more">
+          <summary>Background under the peaks</summary>
+          <div class="fields">
+            <Input
+              id="continuum"
+              label="Channels on each side of a peak"
+              hint="Their counts give the background. Empty: 4. Write 4+8 for 4 on the left and 8 on the right."
+              value={measurement.continuum}
+              onValue={(value) => change((m) => void (m.continuum = value))}
+            />
+          </div>
+        </details>
+      </Show>
 
       <h2>Calibration source</h2>
       <div class="fields">
@@ -44,12 +66,10 @@ export function DetectorPage() {
           value={calibration().date}
           onValue={(value) => set('date', value)}
         />
-        <Input
-          id="calibration-started"
-          label="Start of its count"
+        <Started
+          id="calibration"
           hint="Count it in the same place in front of the detector as the monitors."
-          kind="moment"
-          value={calibration().started}
+          of={calibration()}
           onValue={(value) => set('started', value)}
         />
       </div>
@@ -67,6 +87,58 @@ export function DetectorPage() {
   )
 }
 
+/** The counts of the calibration source, when it has a spectrum. */
+const spectrum = (): (CountFile & { counts: number[] }) | undefined => {
+  const file = opened()[measurement.calibration.spectrum]
+  return file?.counts ? { ...file, counts: file.counts } : undefined
+}
+
+/** Shows the scale that the files bring, to check it by eye. */
+function ScaleInFiles() {
+  const own = () => measurement.points.some((point) => point.channel)
+  const marks = () =>
+    (spectrum()?.channels ?? []).map((channel, i): Mark => ({
+      channel,
+      label: String(LANDMARKS[i]),
+    }))
+  return (
+    <Show
+      when={!own()}
+      fallback={
+        <>
+          <p>
+            These points replace the scale in your files. Clear the channels to use the files again.
+          </p>
+          <EnergyScale />
+        </>
+      }
+    >
+      <p>
+        Your files bring their own.
+        <Show when={measurement.calibration.nuclide === 'Eu-152' && spectrum()}>
+          {' '}
+          The marks should stand on three peaks of Eu-152.
+        </Show>
+      </p>
+      <Show when={spectrum()}>
+        {(file) => (
+          <div class="surface">
+            <SpectrumFigure
+              label={`Counts against channel in ${measurement.calibration.spectrum}`}
+              counts={file().counts}
+              marks={marks()}
+            />
+          </div>
+        )}
+      </Show>
+      <details class="more">
+        <summary>Set the scale by hand</summary>
+        <EnergyScale />
+      </details>
+    </Show>
+  )
+}
+
 function EnergyScale() {
   const points = () => measurement.points
   const [active, setActive] = createSignal(
@@ -75,14 +147,10 @@ function EnergyScale() {
       measurement.points.findIndex((point) => !point.channel),
     ),
   )
-  const spectrum = createMemo(() => {
-    const text = files()[measurement.calibration.spectrum]
-    return text === undefined ? undefined : readSpectrum(text)
-  })
   const marks = (): Mark[] =>
     points()
-      .filter((point) => Number(point.channel) > 0)
-      .map((point) => ({ channel: Number(point.channel), label: point.energy }))
+      .filter((point) => parse(point.channel) > 0)
+      .map((point) => ({ channel: parse(point.channel), label: point.energy }))
 
   function place(channel: number) {
     const at = Math.min(active(), points().length - 1)
@@ -109,12 +177,13 @@ function EnergyScale() {
               fallback={<p>To move a mark, choose its row below and click the right peak.</p>}
             >
               <p>
-                Click the peak of <strong>{points()[active()]?.energy || 'the chosen energy'} keV</strong>
-                , then the next one.
+                Click the peak of{' '}
+                <strong>{points()[active()]?.energy || 'the chosen energy'} keV</strong>, then the
+                next one.
                 <Show when={measurement.calibration.nuclide === 'Eu-152'}>
                   {' '}
-                  In Eu-152, 121.78 keV is the tall peak on the left and 1408.01 keV the last tall one
-                  on the right.
+                  In Eu-152, 121.78 keV is the tall peak on the left and 1408.01 keV the last tall
+                  one on the right.
                 </Show>
               </p>
             </Show>

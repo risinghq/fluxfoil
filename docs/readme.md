@@ -13,6 +13,7 @@ What it computes:
 
 Working on it:
 
+1. [formats.md](formats.md): the layout of the Genie CNF files.
 1. [development.md](development.md): building, testing and extending the
    catalogue.
 2. [architecture.md](architecture.md): the path of a run through the code.

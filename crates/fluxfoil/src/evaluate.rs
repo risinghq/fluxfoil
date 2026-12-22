@@ -1,16 +1,17 @@
-//! From an input file and its spectra to the flux.
+//! From an input file and its counts to the flux.
 
 use serde::Serialize;
 
-use crate::activity::{self, Reading};
-use crate::catalogue::{Catalogue, Decay};
+use crate::activity::{self, Lines, Peaks, Reading};
+use crate::catalogue::{Capture, Catalogue, Decay, Reaction, Threshold};
 use crate::efficiency::{self, Curve, CurvePoint, FittedPoint, Point};
 use crate::error::{Error, Result};
+use crate::file::{Content, CountFile};
 use crate::flux::{self, Flux, Probe};
-use crate::irradiation::{Calibration, Count, Irradiation, LineChoice, Monitor};
+use crate::irradiation::{Calibration, Count, Detector, Irradiation, Monitor};
 use crate::peak::Peak;
-use crate::sample::Sample;
-use crate::spectrum::{EnergyScale, Spectrum};
+use crate::sample::{Sample, Shielding};
+use crate::spectrum::{EnergyScale, Times};
 use crate::time::Moment;
 use crate::uncertain::{Share, Uncertain, propagate};
 
@@ -22,6 +23,7 @@ const CALIBRATION_INTENSITY: f64 = 0.02;
 const DISCREPANT: f64 = 3.0;
 /// Reduced chi-squared above which the efficiency curve is worth a warning.
 const POOR_CURVE: f64 = 4.0;
+const BARN: f64 = 1e-24;
 
 #[derive(Debug, Serialize)]
 pub struct Evaluation {
@@ -47,9 +49,9 @@ pub struct FluxReport {
     pub correlation: f64,
     pub thermal_budget: Vec<Share>,
     pub epithermal_budget: Vec<Share>,
-    /// One per monitor, in standard uncertainties. Empty when the solution
-    /// passes through every monitor.
-    pub residuals: Vec<f64>,
+    /// One per monitor, in standard uncertainties. A threshold monitor has
+    /// none, and no monitor has one when the solution passes through them all.
+    pub residuals: Vec<Option<f64>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -60,10 +62,23 @@ pub struct MonitorReport {
     /// In Bq, when the irradiation ended.
     pub activity: Uncertain,
     pub atoms: Uncertain,
-    pub thermal_shielding: Uncertain,
-    pub resonance_shielding: Uncertain,
     /// Reactions per atom and second.
     pub rate: Uncertain,
+    /// Of a capture monitor.
+    pub shielding: Option<Shielding>,
+    /// Of a capture monitor under cadmium.
+    pub cadmium: Option<Uncertain>,
+    /// Of a threshold monitor.
+    pub fast: Option<FastFlux>,
+}
+
+/// The flux of fission neutrons that would give a threshold monitor its rate.
+#[derive(Clone, Debug, Serialize)]
+pub struct FastFlux {
+    /// Per cm² and second.
+    pub flux: Uncertain,
+    /// Half of the reactions happen above this energy.
+    pub median_mev: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -83,14 +98,12 @@ pub struct EfficiencyReport {
     pub points: Vec<FittedPoint>,
 }
 
-/// Evaluates `input`. `load` returns the text of a spectrum by the name the
+/// Evaluates `input`. `load` returns the content of a file by the name the
 /// input gives it.
-pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> Result<Evaluation> {
+pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<Vec<u8>>) -> Result<Evaluation> {
     let mut warnings = Vec::new();
     let catalogue = Catalogue::with(input)?;
-    let scale = EnergyScale::fit(&input.detector.energy_points)
-        .map_err(|e| e.within("[detector] energy_points"))?;
-    let curve = calibrate(&catalogue, &input.detector.efficiency, &scale, &load)
+    let curve = calibrate(&catalogue, &input.detector, &load)
         .map_err(|e| e.within("[detector.efficiency]"))?;
     if let Some(chi) = curve.reduced_chi_squared.filter(|chi| *chi > POOR_CURVE) {
         warnings.push(format!(
@@ -102,35 +115,11 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> R
 
     let mut monitors = Vec::new();
     for monitor in &input.monitors {
-        let report = measure(
-            &catalogue,
-            input,
-            monitor,
-            &scale,
-            &curve,
-            &load,
-            &mut warnings,
-        )
-        .map_err(|e| e.within(&monitor.name))?;
+        let report = measure(&catalogue, input, monitor, &curve, &load, &mut warnings)
+            .map_err(|e| e.within(&monitor.name))?;
         monitors.push(report);
     }
-    let probes = monitors
-        .iter()
-        .map(|m| {
-            Ok(Probe {
-                target: catalogue.target(&m.target)?,
-                rate: m.rate.clone(),
-                thermal_shielding: m.thermal_shielding.clone(),
-                resonance_shielding: m.resonance_shielding.clone(),
-            })
-        })
-        .collect::<Result<Vec<Probe>>>()?;
-    let mut solutions = match input.flux.alpha {
-        Some(alpha) => vec![flux::solve(&probes, &alpha.from_source("alpha"))?],
-        None => flux::solve_with_alpha(&probes)?,
-    }
-    .into_iter()
-    .map(FluxReport::from);
+    let mut solutions = solve(&catalogue, input, &monitors)?.into_iter();
     let flux = solutions.next().expect("a solver returns a solution");
 
     Ok(Evaluation {
@@ -148,16 +137,86 @@ pub fn evaluate(input: &Irradiation, load: impl Fn(&str) -> Result<String>) -> R
     })
 }
 
+/// A count with everything its file and the input say about it.
+struct Opened {
+    started: Moment,
+    times: Times,
+    peaks: Peaks,
+}
+
+/// Opens the file of a count. What the input states comes before what the file
+/// states.
+fn open(
+    count: Count,
+    detector: &Detector,
+    load: &impl Fn(&str) -> Result<Vec<u8>>,
+) -> Result<Opened> {
+    let place = |e: Error| e.within(count.spectrum);
+    let file = load(count.spectrum)
+        .and_then(|bytes| CountFile::read(&bytes))
+        .map_err(place)?;
+    let absent = |what: &str, key: &str| {
+        place(Error::new(format!(
+            "the file does not say {what}; give `{key}`"
+        )))
+    };
+    let started = count
+        .started
+        .or(file.started.as_ref())
+        .ok_or_else(|| absent("when counting began", "started"))?;
+    let live = count
+        .live
+        .or(file.live)
+        .ok_or_else(|| absent("its live time", "live"))?;
+    let real = count
+        .real
+        .or(file.real)
+        .ok_or_else(|| absent("its real time", "real"))?;
+    let peaks = match file.content {
+        Content::Areas(areas) => Peaks::Areas(areas),
+        Content::Spectrum(spectrum) => {
+            let scale = match &detector.energy_points {
+                Some(points) => {
+                    EnergyScale::fit(points).map_err(|e| e.within("[detector] energy_points"))?
+                }
+                None => file
+                    .scale
+                    .ok_or_else(|| absent("the energy of its channels", "energy_points"))?,
+            };
+            Peaks::Spectrum(spectrum, scale, detector.continuum_channels)
+        }
+    };
+    Ok(Opened {
+        started: Moment::new(started)?,
+        times: Times::new(live, real).map_err(place)?,
+        peaks,
+    })
+}
+
+impl Opened {
+    /// Reads the lines the input names, or else the `usual` ones.
+    fn read(
+        &self,
+        count: Count,
+        decay: &Decay,
+        usual: &[f64],
+        label: &str,
+    ) -> Result<Vec<Reading>> {
+        let lines = count.lines.map_or(Lines::Usual(usual), Lines::Named);
+        activity::read(&self.peaks, self.times, decay, lines, label)
+    }
+}
+
 fn calibrate(
     catalogue: &Catalogue,
-    calibration: &Calibration,
-    scale: &EnergyScale,
-    load: &impl Fn(&str) -> Result<String>,
+    detector: &Detector,
+    load: &impl Fn(&str) -> Result<Vec<u8>>,
 ) -> Result<Curve> {
+    let calibration: &Calibration = &detector.efficiency;
     let source = &calibration.source;
     let decay = catalogue.decay(&source.nuclide)?;
-    let started = Moment::new(&calibration.started)?;
-    let age = started.since(Moment::new(&source.date)?)?;
+    let opened = open(calibration.count(), detector, load)?;
+    let age = opened.started.since(Moment::new(&source.date)?)?;
     let certified = source
         .activity_bq
         .from_source(format!("{} certificate", source.nuclide));
@@ -169,15 +228,8 @@ fn calibrate(
         .filter(|line| line.intensity.value >= CALIBRATION_INTENSITY)
         .map(|line| line.energy_kev)
         .collect();
-    let readings = read(
-        calibration.count(),
-        scale,
-        decay,
-        &strong,
-        "calibration",
-        load,
-    )?;
-    let points: Vec<Point> = readings
+    let points: Vec<Point> = opened
+        .read(calibration.count(), decay, &strong, "calibration")?
         .into_iter()
         .map(|reading| Point {
             energy_kev: reading.energy_kev,
@@ -192,33 +244,35 @@ fn measure(
     catalogue: &Catalogue,
     input: &Irradiation,
     monitor: &Monitor,
-    scale: &EnergyScale,
     curve: &Curve,
-    load: &impl Fn(&str) -> Result<String>,
+    load: &impl Fn(&str) -> Result<Vec<u8>>,
     warnings: &mut Vec<String>,
 ) -> Result<MonitorReport> {
     let target = catalogue.target(&monitor.target)?;
     let decay = &target.decay;
-    let sample = Sample::new(catalogue, monitor, target, input.flux.neutron_temperature_k)?;
-    if monitor.shape.is_none() && monitor.shielding.is_none() {
+    let sample = Sample::new(catalogue, monitor, target)?;
+    let shielding = match &target.reaction {
+        Reaction::Capture(capture) => {
+            Some(sample.shielding(capture, input.flux.neutron_temperature_k)?)
+        }
+        Reaction::Threshold(_) => {
+            refuse_slow_neutron_keys(monitor)?;
+            None
+        }
+    };
+    if shielding.is_some() && monitor.shape.is_none() && monitor.shielding.is_none() {
         warnings.push(format!(
             "{}: no `shape`, so self-shielding is left out",
             monitor.name
         ));
     }
 
-    let cooling = Moment::new(&monitor.started)?.since(Moment::new(&input.irradiation.end)?)?;
+    let opened = open(monitor.count(), &input.detector, load)?;
+    let cooling = opened.started.since(Moment::new(&input.irradiation.end)?)?;
     if cooling < 0.0 {
         return Err(Error::new("counting began before the irradiation ended"));
     }
-    let readings = read(
-        monitor.count(),
-        scale,
-        decay,
-        &target.lines_kev,
-        &monitor.name,
-        load,
-    )?;
+    let readings = opened.read(monitor.count(), decay, &target.lines_kev, &monitor.name)?;
     let (activities, mean) = activity::combine(&readings, curve)?;
     for (reading, activity) in readings.iter().zip(&activities) {
         let away = Uncertain::linear(0.0, [(1.0, activity), (-1.0, &mean)]);
@@ -234,9 +288,10 @@ fn measure(
     }
 
     let activity = activity::decayed(&mean, &decay.half_life, -cooling);
+    let atoms = sample.atoms();
     let rate = activity::reaction_rate(
         &activity,
-        &sample.atoms,
+        &atoms,
         &decay.half_life,
         input.irradiation.seconds,
     );
@@ -252,42 +307,92 @@ fn measure(
             })
         })
         .collect::<Result<Vec<LineReport>>>()?;
+    let fast = match &target.reaction {
+        Reaction::Capture(_) => None,
+        Reaction::Threshold(threshold) => Some(FastFlux::new(&rate, threshold)),
+    };
     Ok(MonitorReport {
         name: monitor.name.clone(),
         target: target.name.clone(),
         lines,
         activity,
-        atoms: sample.atoms,
-        thermal_shielding: sample.thermal_shielding,
-        resonance_shielding: sample.resonance_shielding,
+        atoms,
         rate,
+        shielding,
+        cadmium: monitor
+            .cadmium
+            .map(|factor| factor.from_source(format!("{} cadmium factor", monitor.name))),
+        fast,
     })
 }
 
-/// Loads a spectrum and reads the lines the input names, or else `usual`.
-fn read(
-    count: Count,
-    scale: &EnergyScale,
-    decay: &Decay,
-    usual: &[f64],
-    label: &str,
-    load: &impl Fn(&str) -> Result<String>,
-) -> Result<Vec<Reading>> {
-    let spectrum = load(count.spectrum)
-        .and_then(|text| Spectrum::from_tka(&text))
-        .and_then(|file| {
-            let live = count.live.unwrap_or(file.live);
-            let real = count.real.unwrap_or(file.real);
-            file.with_times(live, real)
-        })
-        .map_err(|e| e.within(count.spectrum))?;
-    let usual: Vec<LineChoice> = usual.iter().copied().map(LineChoice::Energy).collect();
-    let choices = count.lines.unwrap_or(&usual);
-    activity::read(&spectrum, scale, decay, choices, label)
+/// Fast neutrons pass a cover and the monitor itself almost unchanged.
+fn refuse_slow_neutron_keys(monitor: &Monitor) -> Result<()> {
+    let given = [
+        (monitor.cadmium.is_some(), "cadmium"),
+        (monitor.shielding.is_some(), "shielding"),
+        (monitor.shape.is_some(), "shape"),
+    ];
+    match given.iter().find(|(present, _)| *present) {
+        None => Ok(()),
+        Some((_, key)) => Err(Error::new(format!(
+            "`{key}` has no use for {}, which only fast neutrons cause",
+            monitor.target
+        ))),
+    }
 }
 
-impl From<Flux> for FluxReport {
-    fn from(flux: Flux) -> Self {
+impl FastFlux {
+    fn new(rate: &Uncertain, threshold: &Threshold) -> Self {
+        Self {
+            flux: propagate([rate, &threshold.average], |[rate, average]| {
+                rate / (BARN * average)
+            }),
+            median_mev: threshold.median_mev,
+        }
+    }
+}
+
+/// The best solution for the capture monitors and those that fit as well.
+fn solve(
+    catalogue: &Catalogue,
+    input: &Irradiation,
+    monitors: &[MonitorReport],
+) -> Result<Vec<FluxReport>> {
+    let mut probes = Vec::new();
+    let mut places = Vec::new();
+    for (place, monitor) in monitors.iter().enumerate() {
+        let reaction = &catalogue.target(&monitor.target)?.reaction;
+        if let (Reaction::Capture(capture), Some(shielding)) = (reaction, &monitor.shielding) {
+            probes.push(probe(monitor, capture, shielding));
+            places.push(place);
+        }
+    }
+    let solutions = match input.flux.alpha {
+        Some(alpha) => vec![flux::solve(&probes, &alpha.from_source("alpha"))?],
+        None => flux::solve_with_alpha(&probes)?,
+    };
+    let report = |flux: Flux| {
+        let mut residuals = vec![None; monitors.len()];
+        for (place, residual) in places.iter().zip(&flux.residuals) {
+            residuals[*place] = Some(*residual);
+        }
+        FluxReport::new(flux, residuals)
+    };
+    Ok(solutions.into_iter().map(report).collect())
+}
+
+fn probe<'a>(monitor: &MonitorReport, capture: &'a Capture, shielding: &Shielding) -> Probe<'a> {
+    Probe {
+        capture,
+        rate: monitor.rate.clone(),
+        shielding: shielding.clone(),
+        cadmium: monitor.cadmium.clone(),
+    }
+}
+
+impl FluxReport {
+    fn new(flux: Flux, residuals: Vec<Option<f64>>) -> Self {
         Self {
             ratio: propagate([&flux.thermal, &flux.epithermal], |[t, e]| t / e),
             correlation: flux.thermal.correlation(&flux.epithermal),
@@ -296,7 +401,7 @@ impl From<Flux> for FluxReport {
             thermal: flux.thermal,
             epithermal: flux.epithermal,
             alpha: flux.alpha,
-            residuals: flux.residuals,
+            residuals,
         }
     }
 }

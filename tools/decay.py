@@ -13,6 +13,8 @@ from pathlib import Path
 
 LOWEST_ENERGY_KEV = 60
 LOWEST_INTENSITY = 0.1
+# Products whose excited state is the one that is counted.
+ISOMERS = {"115in", "92nb"}
 
 
 def number(text):
@@ -23,11 +25,12 @@ def number(text):
 
 
 def table(path):
+    isomer = path.stem in ISOMERS
     with path.open() as lines:
-        rows = [r for r in csv.DictReader(lines) if number(r["p_energy"]) == 0]
+        rows = [r for r in csv.DictReader(lines) if (number(r["p_energy"]) != 0) == isomer]
     parent = rows[0]
     mass = int(parent["p_z"]) + int(parent["p_n"])
-    print(f'[{parent["p_symbol"]}-{mass}]')
+    print(f'[{parent["p_symbol"]}-{mass}{"m" if isomer else ""}]')
     seconds, sigma = float(parent["half_life_sec"]), float(parent["unc_hls"])
     print(f"half_life_s = [{seconds:.10g}, {sigma:.4g}]")
     print("lines = [")

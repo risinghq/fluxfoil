@@ -14,10 +14,13 @@ export function EfficiencyFigure(props: { efficiency: Efficiency }) {
   const curve = () => props.efficiency.curve
   const points = () => props.efficiency.points
   const worst = () => Math.max(...points().map((p) => Math.abs(p.deviation)))
-  const reach = () => 1.15 * Math.max(...points().map((p) => Math.abs(p.deviation) + p.deviation_sigma))
+  const reach = () =>
+    1.15 * Math.max(...points().map((p) => Math.abs(p.deviation) + p.deviation_sigma))
 
-  const log = ([lo, hi]: number[], [from, to]: number[]) => (value: number) =>
-    from + (Math.log(value / lo) / Math.log(hi / lo)) * (to - from)
+  const log =
+    ([lo, hi]: number[], [from, to]: number[]) =>
+    (value: number) =>
+      from + (Math.log(value / lo) / Math.log(hi / lo)) * (to - from)
   const energies = () => [0.9 * curve()[0].energy_kev, 1.1 * curve().at(-1)!.energy_kev]
   const efficiencies = () => {
     const all = [
@@ -79,7 +82,13 @@ export function EfficiencyFigure(props: { efficiency: Efficiency }) {
               <For each={ticks(-reach(), reach(), 3)}>
                 {(value) => (
                   <>
-                    <line class="grid" x1={LEFT} x2={width() - RIGHT} y1={off(value)} y2={off(value)} />
+                    <line
+                      class="grid"
+                      x1={LEFT}
+                      x2={width() - RIGHT}
+                      y1={off(value)}
+                      y2={off(value)}
+                    />
                     <text x={LEFT - 8} y={off(value)} dy="0.32em" text-anchor="end">
                       {signed(String(Number((100 * value).toPrecision(6))))}
                     </text>
