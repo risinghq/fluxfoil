@@ -1,5 +1,7 @@
+type Text = Pick<File, 'text'>
+
 /** Files by their path from the folder of the input file. */
-export type Files = ReadonlyMap<string, File>
+export type Files = ReadonlyMap<string, Text>
 
 const folder = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
 const depth = (path: string) => path.split('/').length
@@ -25,7 +27,7 @@ export function arrange(chosen: Iterable<File>): { input?: File; files: Files } 
 
 /** The file of a spectrum. A file chosen without its folder matches by its
  * name alone; one from another folder never does. */
-export function find(files: Files, spectrum: string): File | undefined {
+export function find(files: Files, spectrum: string): Text | undefined {
   const path = spectrum.replace(/^\.\//, '')
   return files.get(path) ?? files.get(path.slice(folder(path).length))
 }

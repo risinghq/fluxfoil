@@ -1,4 +1,5 @@
 import { createMemo, createSignal, flush, For, Show } from 'solid-js'
+import { Brand } from './brand'
 import { evaluate, ready, spectra } from './engine'
 import type { Evaluation } from './evaluation'
 import { example } from './example'
@@ -11,16 +12,19 @@ interface Outcome {
   files: Files
 }
 
+const SOURCE = 'https://github.com/risinghq/fluxfoil'
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export function App() {
   let results!: HTMLElement
-  const [input, setInput] = createSignal('')
-  const [files, setFiles] = createSignal<Files>(new Map())
+  let failure!: HTMLDivElement
+  const [input, setInput] = createSignal(example.input)
+  const [files, setFiles] = createSignal<Files>(example.files)
   const [loaded, setLoaded] = createSignal(false)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
-  const [outcome, setOutcome] = createSignal<Outcome>()
+  const [outcome, setOutcome] = createSignal<Outcome | undefined>(example)
 
   ready.then(
     () => setLoaded(true),
@@ -29,6 +33,7 @@ export function App() {
 
   // Half-typed text does not parse, so the list stays as it last was.
   const named = createMemo<string[]>((before = []) => {
+    if (input() === example.input) return [...example.files.keys()]
     if (!loaded() || input() === '') return []
     try {
       return [...new Set(spectra(input()))]
@@ -36,6 +41,7 @@ export function App() {
       return before
     }
   })
+  const pristine = () => input() === example.input && files() === example.files
   const stale = () => outcome()?.input !== input() || outcome()?.files !== files()
 
   /** Runs one action at a time and shows why it failed. */
@@ -48,6 +54,8 @@ export function App() {
       await action()
     } catch (error) {
       setError(message(error))
+      flush()
+      failure.scrollIntoView({ block: 'nearest' })
     } finally {
       setBusy(false)
     }
@@ -63,8 +71,9 @@ export function App() {
     const evaluation = evaluate(input, new Map(names.map((name, i) => [name, texts[i]])))
     setOutcome({ evaluation, input, files })
     flush()
-    // On a phone the results start below the screen.
-    if (results.getBoundingClientRect().top > innerHeight / 2) {
+    // On a phone the results are above the input file.
+    const { top, bottom } = results.getBoundingClientRect()
+    if (top > innerHeight / 2 || bottom < innerHeight / 2) {
       results.focus({ preventScroll: true })
       results.scrollIntoView()
     }
@@ -73,6 +82,9 @@ export function App() {
   async function open(chosen: Iterable<File>) {
     const arranged = arrange(chosen)
     if (!arranged.input) {
+      if (named().length > 0 && !named().some((name) => find(arranged.files, name))) {
+        throw new Error('The input file names none of these files. Choose their input file too.')
+      }
       const all = new Map([...files(), ...arranged.files])
       setFiles(all)
       if (named().length > 0 && named().every((name) => find(all, name))) await run(input(), all)
@@ -83,6 +95,13 @@ export function App() {
     setFiles(arranged.files)
     setOutcome(undefined)
     await run(text, arranged.files)
+  }
+
+  function restore() {
+    setInput(example.input)
+    setFiles(example.files)
+    setOutcome(example)
+    setError(undefined)
   }
 
   function download({ evaluation }: Outcome) {
@@ -99,29 +118,39 @@ export function App() {
   return (
     <>
       <header>
-        <h1>fluxfoil</h1>
-        <p>Neutron flux of an irradiation position from activated monitors</p>
+        <Brand product="fluxfoil" />
+        <nav aria-label="Project">
+          <a href={`${SOURCE}/blob/master/docs/theory.md`}>Method</a>
+          <a href={SOURCE}>Source</a>
+        </nav>
       </header>
       <main>
+        <section class="intro">
+          <h1>Neutron flux of an irradiation position from activated monitors</h1>
+          <p class="note">
+            Choose the folder with your input file and its spectra. They stay on this device.
+          </p>
+          <div class="actions">
+            <Picker folder label="Choose folder" onPick={(chosen) => attempt(() => open(chosen))} />
+            <Picker label="Choose files" onPick={(chosen) => attempt(() => open(chosen))} />
+            <Show when={!pristine()}>
+              <button type="button" disabled={busy()} onClick={restore}>
+                Show the example
+              </button>
+            </Show>
+          </div>
+        </section>
+
         <form
           onSubmit={(event) => {
             event.preventDefault()
             attempt(() => run(input(), files()))
           }}
         >
-          <h2>Irradiation</h2>
-          <p class="note">
-            Choose the folder with the input file and its spectra. They stay on this device.
-          </p>
-          <div class="actions">
-            <Picker folder label="Choose folder" onPick={(chosen) => attempt(() => open(chosen))} />
-            <Picker label="Choose files" onPick={(chosen) => attempt(() => open(chosen))} />
-            <button type="button" onClick={() => attempt(async () => open(await example()))}>
-              Load the example
-            </button>
+          <div class="field">
+            <label for="input">Input file</label>
+            <a href={`${SOURCE}/blob/master/docs/input.md`}>Format</a>
           </div>
-
-          <label for="input">Input file</label>
           <textarea
             id="input"
             value={input()}
@@ -153,7 +182,7 @@ export function App() {
             </ul>
           </Show>
 
-          <div id="error" role="alert">
+          <div id="error" role="alert" ref={failure}>
             <Show when={error()}>{(text) => <p class="error">{text()}</p>}</Show>
           </div>
           <button class="primary" disabled={busy() || !loaded() || input().trim() === ''}>
@@ -169,7 +198,7 @@ export function App() {
                 <h2 id="results">Flux</h2>
                 <p class="note">
                   The thermal and epithermal flux appear here, with their uncertainty and the peaks
-                  behind them. The example is an irradiation computed from a known flux.
+                  behind them.
                 </p>
               </>
             }
@@ -182,6 +211,14 @@ export function App() {
                     Download JSON
                   </button>
                 </div>
+                <Show
+                  when={outcome().input === example.input && outcome().files === example.files}
+                >
+                  <p class="note">
+                    An example, with spectra computed for a thermal flux of 5 × 10<sup>11</sup>, an
+                    epithermal flux of 1 × 10<sup>10</sup> and an alpha of 0.08.
+                  </p>
+                </Show>
                 <div role="status">
                   <Show when={stale()}>
                     <p class="stale">The input has changed since this result.</p>

@@ -27,9 +27,9 @@ mise run site-dev    # serves it with live reload
 mise run site        # type-checks it and builds apps/site/dist
 ```
 
-Both build the wasm first. After a change to a crate, `mise run wasm` updates a
-running `site-dev`. The version of wasm-bindgen in `mise.toml` and the one in
-`Cargo.lock` have to be the same.
+Both first build the wasm and evaluate the example that the page opens on. After
+a change to a crate, `mise run wasm` updates a running `site-dev`. The version
+of wasm-bindgen in `mise.toml` and the one in `Cargo.lock` have to be the same.
 
 A push to `master` that changes the site or a crate deploys it to
 [fluxfoil.rising.sh](https://fluxfoil.rising.sh), through
