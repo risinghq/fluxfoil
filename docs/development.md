@@ -37,12 +37,12 @@ A push to `master` that changes the site or a crate deploys it to
 
 ## Adding a monitor
 
-1. Add the reaction to `targets.toml` and, when it is new, the element to
-   `elements.toml`.
-2. Download the target's neutron file from
-   [ENDF/B-VIII.0](https://www.nndc.bnl.gov/endf-b8.0/zips/ENDF-B-VIII.0_neutrons.zip)
-   and the product's gamma lines from the LiveChart address in
-   `tools/decay.py`.
+1. Add a capture reaction to `targets.toml`, or a threshold reaction to
+   `thresholds.toml`. Add the element to `elements.toml` when it is new.
+2. For a capture reaction, download the target's neutron file from
+   [ENDF/B-VIII.0](https://www.nndc.bnl.gov/endf-b8.0/zips/ENDF-B-VIII.0_neutrons.zip).
+   For both kinds, download the product's gamma lines from the LiveChart address
+   in `tools/decay.py`.
 3. Write both tables again. Each script writes the whole table, so its folder
    needs the files of every target.
 

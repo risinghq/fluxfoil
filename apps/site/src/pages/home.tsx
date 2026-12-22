@@ -48,8 +48,11 @@ export function HomePage() {
 
       <h2>What you need</h2>
       <ul class="list">
-        <li>The spectra of three or more foils, as TKA files.</li>
-        <li>The spectrum of a Eu-152 source counted in the same place, and its certificate.</li>
+        <li>
+          The spectra of three or more foils, from Genie or as SPE files, or a table of their peak
+          areas.
+        </li>
+        <li>The same for a Eu-152 source counted in the same place, and its certificate.</li>
         <li>When the irradiation and each count took place.</li>
         <li>The mass, material and size of each foil.</li>
       </ul>
@@ -57,6 +60,7 @@ export function HomePage() {
       <h2>What you get</h2>
       <ul class="list">
         <li>The thermal and the epithermal flux, each with its uncertainty.</li>
+        <li>The fast flux, from a foil such as nickel that only fast neutrons activate.</li>
         <li>What that uncertainty comes from, so you know what to measure better.</li>
         <li>Every peak and the detector efficiency, to check by eye.</li>
       </ul>

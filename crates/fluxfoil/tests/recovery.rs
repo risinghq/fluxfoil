@@ -3,10 +3,12 @@
 #[path = "../examples/synthetic/simulate.rs"]
 mod simulate;
 
+use std::collections::HashMap;
 use std::path::Path;
 
+use fluxfoil::peak::Peak;
 use fluxfoil::{Error, Evaluation, Irradiation, evaluate};
-use simulate::{ALPHA, EPITHERMAL, THERMAL, simulate};
+use simulate::{ALPHA, EPITHERMAL, FAST, THERMAL, simulate};
 
 /// Bare monitors, so that no self-shielding is involved.
 const INPUT: &str = r#"
@@ -49,7 +51,7 @@ mass_mg = 20.0
 fn noise_free(text: &str) -> Evaluation {
     let input = Irradiation::parse(text).unwrap();
     let files = simulate(&input, |count| count).unwrap();
-    evaluate(&input, |name| Ok(files[name].clone())).unwrap()
+    evaluate(&input, |name| Ok(files[name].clone().into_bytes())).unwrap()
 }
 
 /// Expects the flux within `limit` standard uncertainties.
@@ -111,8 +113,100 @@ effective_energy_ev = [241, 17]
     );
     let shaped = Irradiation::parse(&shaped).unwrap();
     let files = simulate(&shaped, |count| count).unwrap();
-    let error = evaluate(&shaped, |name| Ok(files[name].clone())).unwrap_err();
+    let error = evaluate(&shaped, |name| Ok(files[name].clone().into_bytes())).unwrap_err();
     assert!(error.to_string().contains("resonances"), "{error}");
+}
+
+const COVERED_GOLD: &str = r#"
+[[monitor]]
+name = "covered gold"
+target = "Au-197"
+spectrum = "covered gold"
+started = 2026-03-03T00:00:00
+mass_mg = 0.001
+cadmium = 0.95
+"#;
+
+const NICKEL: &str = r#"
+[[monitor]]
+name = "nickel"
+target = "Ni-58(n,p)"
+spectrum = "nickel"
+started = 2026-03-11T00:00:00
+mass_mg = 100.0
+"#;
+
+/// Expects the fast flux of the last monitor within `limit` standard
+/// uncertainties.
+fn assert_fast(evaluation: &Evaluation, limit: f64) {
+    let nickel = evaluation.monitors.last().unwrap();
+    let flux = &nickel.fast.as_ref().unwrap().flux;
+    let off = (flux.value - FAST).abs();
+    assert!(off <= limit * flux.sigma(), "{} for {FAST}", flux.value);
+    assert_eq!(evaluation.flux.residuals.last(), Some(&None));
+}
+
+#[test]
+fn a_covered_monitor_measures_the_epithermal_flux_alone() {
+    let start = INPUT.find("[[monitor]]\nname = \"manganese\"").unwrap();
+    let pair = format!(
+        "{}{COVERED_GOLD}\n[flux]\nalpha = {ALPHA}\n",
+        &INPUT[..start]
+    );
+    assert_recovers(&noise_free(&pair), SUMMATION);
+}
+
+#[test]
+fn a_threshold_monitor_gives_the_fast_flux_and_leaves_the_others_alone() {
+    let evaluation = noise_free(&format!("{INPUT}{NICKEL}"));
+    assert_recovers(&evaluation, SUMMATION);
+    assert_fast(&evaluation, SUMMATION);
+    assert_eq!(
+        evaluation.flux.thermal.value,
+        noise_free(INPUT).flux.thermal.value
+    );
+
+    let covered = format!("{INPUT}{NICKEL}cadmium = 1.0\n");
+    let covered = Irradiation::parse(&covered).unwrap();
+    let files = simulate(&covered, |count| count).unwrap();
+    let error = evaluate(&covered, |name| Ok(files[name].clone().into_bytes())).unwrap_err();
+    assert!(error.to_string().contains("cadmium"), "{error}");
+}
+
+#[test]
+fn areas_of_another_program_give_the_result_of_the_spectra() {
+    let input = Irradiation::parse(INPUT).unwrap();
+    let files = simulate(&input, |count| count).unwrap();
+    let from_spectra = evaluate(&input, |name| Ok(files[name].clone().into_bytes())).unwrap();
+
+    let table = |lines: Vec<(f64, &Peak)>| {
+        let rows: Vec<String> = lines
+            .iter()
+            .map(|(energy, peak)| format!("{energy}\t{}\t{}", peak.net, peak.net_sigma))
+            .collect();
+        format!(
+            "Live time\t20000\nReal time\t20400\nEnergy\tNet area\tUncertainty\n{}\n",
+            rows.join("\n")
+        )
+    };
+    // Lines of the source that no other line touches.
+    let alone = |energy: f64| {
+        let lines = [121.8, 244.7, 344.3, 778.9, 1408.0];
+        lines.iter().any(|line| (line - energy).abs() < 0.1)
+    };
+    let calibration = from_spectra.efficiency.points.iter();
+    let calibration = calibration
+        .filter(|p| alone(p.energy_kev))
+        .map(|p| (p.energy_kev, &p.peak));
+    let mut tables = HashMap::from([("source", table(calibration.collect()))]);
+    for monitor in &from_spectra.monitors {
+        let lines = monitor.lines.iter().map(|l| (l.energy_kev, &l.peak));
+        tables.insert(&monitor.name, table(lines.collect()));
+    }
+    let from_tables = evaluate(&input, |name| Ok(tables[name].clone().into_bytes())).unwrap();
+    assert_recovers(&from_tables, SUMMATION);
+    let ratio = from_tables.flux.thermal.value / from_spectra.flux.thermal.value;
+    assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }
 
 #[test]
@@ -128,19 +222,19 @@ fn known_corrections_reach_the_rate_with_their_uncertainty() {
     let added = (after.rate.sigma() / after.rate.value).powi(2)
         - (before.rate.sigma() / before.rate.value).powi(2);
     assert!((added.sqrt() - 0.05 / 1.10).abs() < 1e-6);
-    assert_eq!(after.thermal_shielding.value, 0.9);
-    assert_eq!(after.resonance_shielding.sigma(), 0.02);
+    let shielding = after.shielding.as_ref().unwrap();
+    assert_eq!(shielding.thermal.value, 0.9);
+    assert_eq!(shielding.resonance.sigma(), 0.02);
     assert!(!corrected.warnings.iter().any(|w| w.starts_with("gold")));
 }
 
 #[test]
 fn the_example_gives_its_flux_through_counting_noise() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/synthetic");
-    let load = |name: &str| {
-        std::fs::read_to_string(folder.join(name)).map_err(|e| Error::new(e.to_string()))
-    };
-    let input = Irradiation::parse(&load("irradiation.toml").unwrap()).unwrap();
-    let evaluation = evaluate(&input, load).unwrap();
+    let load = |name: &str| std::fs::read(folder.join(name)).map_err(|e| Error::new(e.to_string()));
+    let text = String::from_utf8(load("irradiation.toml").unwrap()).unwrap();
+    let evaluation = evaluate(&Irradiation::parse(&text).unwrap(), load).unwrap();
     assert_eq!(evaluation.warnings, Vec::<String>::new());
     assert_recovers(&evaluation, 2.0);
+    assert_fast(&evaluation, 2.0);
 }

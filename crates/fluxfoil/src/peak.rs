@@ -5,14 +5,13 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
+use crate::file::Area;
 use crate::spectrum::{EnergyScale, Spectrum};
 
 /// How far from its expected energy a peak may sit.
 const SEARCH_KEV: f64 = 2.0;
 /// Half the width of a peak's region, in units of its FWHM.
 const HALF_WIDTH: f64 = 1.5;
-/// Channels averaged on each side for the continuum.
-const SIDE: usize = 4;
 /// Net counts below this many standard uncertainties are not a peak.
 const SIGNIFICANT: f64 = 3.0;
 
@@ -36,12 +35,54 @@ impl From<Region> for [usize; 2] {
     }
 }
 
+/// How many channels on each side of a region give its continuum: `4`, or
+/// `[4, 8]` for the left and the right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "SidesForm")]
+pub struct Sides {
+    pub left: usize,
+    pub right: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "expected a number of channels, or one for the left and one for the right"
+)]
+enum SidesForm {
+    Both(usize),
+    Each([usize; 2]),
+}
+
+impl From<SidesForm> for Sides {
+    fn from(form: SidesForm) -> Self {
+        let [left, right] = match form {
+            SidesForm::Both(side) => [side, side],
+            SidesForm::Each(sides) => sides,
+        };
+        Self { left, right }
+    }
+}
+
+impl Default for Sides {
+    fn default() -> Self {
+        Self { left: 4, right: 4 }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Peak {
-    pub region: Region,
-    pub centroid: f64,
     pub net: f64,
     pub net_sigma: f64,
+    /// Absent when a file gives the area.
+    pub summed: Option<Summed>,
+}
+
+/// How the counts of a spectrum gave a net area.
+#[derive(Clone, Debug, Serialize)]
+pub struct Summed {
+    pub region: Region,
+    pub centroid: f64,
     pub continuum: f64,
     pub trace: Trace,
 }
@@ -56,6 +97,21 @@ pub struct Trace {
     pub continuum: Vec<f64>,
 }
 
+impl Peak {
+    fn new(net: f64, net_sigma: f64, summed: Option<Summed>) -> Result<Self> {
+        if net < SIGNIFICANT * net_sigma || net <= 0.0 {
+            return Err(Error::new(format!(
+                "{net:.0} ± {net_sigma:.0} net counts are not a peak"
+            )));
+        }
+        Ok(Self {
+            net,
+            net_sigma,
+            summed,
+        })
+    }
+}
+
 /// Finds the peak at `energies[0]` and sums it with every other line of the
 /// nuclide in `energies` that its region or continuum would touch. The second
 /// value lists the indices of the lines the region holds.
@@ -63,11 +119,11 @@ pub fn find(
     spectrum: &Spectrum,
     scale: &EnergyScale,
     energies: &[f64],
+    sides: Sides,
 ) -> Result<(Peak, Vec<usize>)> {
     let main = energies[0];
     let (top, fwhm) = summit(spectrum, scale, main)?;
     let half = HALF_WIDTH * fwhm;
-    let reach = 2.0 * half + SIDE as f64;
 
     let shift = top - scale.channel(main);
     let mut held = vec![(0, top)];
@@ -77,9 +133,17 @@ pub fn find(
         .skip(1)
         .map(|(i, e)| (i, scale.channel(*e) + shift))
         .collect();
+    let touches = |held: f64, other: f64| {
+        let side = if other < held {
+            sides.left
+        } else {
+            sides.right
+        };
+        (other - held).abs() < 2.0 * half + side as f64
+    };
     while let Some(near) = waiting
         .iter()
-        .position(|(_, c)| held.iter().any(|(_, h)| (c - h).abs() < reach))
+        .position(|(_, c)| held.iter().any(|(_, h)| touches(*h, *c)))
     {
         held.push(waiting.swap_remove(near));
     }
@@ -90,7 +154,7 @@ pub fn find(
         first: (low - half).round().max(1.0) as usize,
         last: (high + half).round() as usize,
     };
-    let peak = measure(spectrum, region)?;
+    let peak = measure(spectrum, region, sides)?;
     Ok((peak, held.into_iter().map(|h| h.0).collect()))
 }
 
@@ -135,19 +199,26 @@ fn summit(spectrum: &Spectrum, scale: &EnergyScale, energy: f64) -> Result<(f64,
 }
 
 /// Sums `region` above a continuum that steps down under the peak.
-pub fn measure(spectrum: &Spectrum, region: Region) -> Result<Peak> {
+pub fn measure(spectrum: &Spectrum, region: Region, sides: Sides) -> Result<Peak> {
     let Region { first, last } = region;
-    if first <= SIDE || first > last || last + SIDE > spectrum.channels() {
+    if first <= sides.left || first > last || last + sides.right > spectrum.channels() {
         return Err(Error::new(format!(
-            "region {first} to {last} does not fit the spectrum with {SIDE} channels on each side"
+            "region {first} to {last} does not fit the spectrum with {} channels before it and {} \
+             after it",
+            sides.left, sides.right
         )));
     }
     let counts = spectrum.slice(first, last);
     let gross: f64 = counts.iter().sum();
     let width = counts.len() as f64;
-    let side = SIDE as f64;
-    let left = spectrum.slice(first - SIDE, first - 1).iter().sum::<f64>();
-    let right = spectrum.slice(last + 1, last + SIDE).iter().sum::<f64>();
+    let before = spectrum.slice(first - sides.left, first - 1);
+    let after = spectrum.slice(last + 1, last + sides.right);
+    // The mean of a side and the variance of that mean.
+    let level = |side: &[f64]| {
+        let (sum, channels) = (side.iter().sum::<f64>(), side.len() as f64);
+        (sum / channels, sum / (channels * channels))
+    };
+    let ((left, left_variance), (right, right_variance)) = (level(before), level(after));
 
     let mut below = 0.0;
     let mut net_moment = 0.0;
@@ -155,31 +226,48 @@ pub fn measure(spectrum: &Spectrum, region: Region) -> Result<Peak> {
     for (i, count) in counts.iter().enumerate() {
         below += count;
         let step = if gross > 0.0 { below / gross } else { 0.5 };
-        let level = (left + (right - left) * step) / side;
+        let level = left + (right - left) * step;
         levels.push(level);
         net_moment += (count - level) * i as f64;
     }
     let continuum: f64 = levels.iter().sum();
     let net = gross - continuum;
-    let net_sigma = (gross + (width / (2.0 * side)).powi(2) * (left + right)).sqrt();
-    if net < SIGNIFICANT * net_sigma || net <= 0.0 {
-        return Err(Error::new(format!(
-            "channels {first} to {last} hold {net:.0} ± {net_sigma:.0} net counts, which is not a peak"
-        )));
-    }
-    let margin = counts.len().max(SIDE);
+    let net_sigma = (gross + (width / 2.0).powi(2) * (left_variance + right_variance)).sqrt();
+
+    let margin = counts.len().max(sides.left).max(sides.right);
     let start = first.saturating_sub(margin).max(1);
     let end = (last + margin).min(spectrum.channels());
-    Ok(Peak {
+    let summed = Summed {
         region,
         centroid: first as f64 + net_moment / net,
-        net,
-        net_sigma,
         continuum,
         trace: Trace {
             first: start,
             counts: spectrum.slice(start, end).to_vec(),
             continuum: levels,
         },
-    })
+    };
+    Peak::new(net, net_sigma, Some(summed))
+        .map_err(|e| e.within(format_args!("channels {first} to {last}")))
+}
+
+/// Takes the area nearest to `energies[0]`. The second value lists the indices
+/// of the lines that no other area of the file separates from it.
+pub fn pick(areas: &[Area], energies: &[f64]) -> Result<(Peak, Vec<usize>)> {
+    let nearest = |energy: f64| {
+        areas
+            .iter()
+            .enumerate()
+            .map(|(i, area)| (i, (area.energy_kev - energy).abs()))
+            .filter(|(_, away)| *away <= SEARCH_KEV)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    };
+    let found = nearest(energies[0])
+        .ok_or_else(|| Error::new(format!("the file lists no peak within {SEARCH_KEV} keV")))?;
+    let peak = Peak::new(areas[found].net, areas[found].net_sigma, None)?;
+    let held = (0..energies.len())
+        .filter(|&i| nearest(energies[i]) == Some(found))
+        .collect();
+    Ok((peak, held))
 }

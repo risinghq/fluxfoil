@@ -1,5 +1,11 @@
 # Written by tools/decay.py from ENSDF through IAEA LiveChart. Do not edit.
 
+[In-115m]
+half_life_s = [16149.6, 14.4]
+lines = [
+  { energy_kev = 336.241, percent = [45.9, 0.1] },
+]
+
 [Eu-152]
 half_life_s = [426554968.4, 2.84e+05]
 lines = [
@@ -60,6 +66,21 @@ lines = [
   { energy_kev = 1087.6842, percent = [0.15892, 0.00182] },
 ]
 
+[Na-24]
+half_life_s = [53841.6, 10.8]
+lines = [
+  { energy_kev = 1368.625, percent = [99.994, 0.002] },
+  { energy_kev = 2754.008, percent = [99.867, 0.01] },
+]
+
+[Mg-27]
+half_life_s = [567.48, 0.72]
+lines = [
+  { energy_kev = 170.82, percent = [0.86, 0.02] },
+  { energy_kev = 843.76, percent = [71.8, 0.02] },
+  { energy_kev = 1014.52, percent = [28.2, 0.02] },
+]
+
 [Al-28]
 half_life_s = [134.7, 0.12]
 lines = [
@@ -73,6 +94,28 @@ lines = [
   { energy_kev = 1120.545, percent = [99.987, 0.001] },
 ]
 
+[Sc-47]
+half_life_s = [289370.88, 51.84]
+lines = [
+  { energy_kev = 159.381, percent = [68.3, 0.4] },
+]
+
+[Sc-48]
+half_life_s = [157356, 324]
+lines = [
+  { energy_kev = 175.361, percent = [7.47, 0.18] },
+  { energy_kev = 983.526, percent = [100, 0] },
+  { energy_kev = 1037.522, percent = [97.5, 2] },
+  { energy_kev = 1212.88, percent = [2.38, 0.06] },
+  { energy_kev = 1312.12, percent = [100, 0] },
+]
+
+[Mn-54]
+half_life_s = [26974080, 1.728e+04]
+lines = [
+  { energy_kev = 834.848, percent = [99.976, 0.001] },
+]
+
 [Mn-56]
 half_life_s = [9284.04, 0.36]
 lines = [
@@ -83,6 +126,15 @@ lines = [
   { energy_kev = 2657.56, percent = [0.64549, 0.00692] },
   { energy_kev = 2959.92, percent = [0.306435, 0.00494] },
   { energy_kev = 3369.81, percent = [0.168045, 0.00989] },
+]
+
+[Co-58]
+half_life_s = [6122304, 5184]
+lines = [
+  { energy_kev = 511.0, percent = [29.8013, 0] },
+  { energy_kev = 810.7593, percent = [99.45, 0.01] },
+  { energy_kev = 863.951, percent = [0.686205, 0.00995] },
+  { energy_kev = 1674.725, percent = [0.51714, 0.00995] },
 ]
 
 [Co-60]
@@ -104,6 +156,15 @@ half_life_s = [307.2, 0.84]
 lines = [
   { energy_kev = 833.0, percent = [0.219674, 0.00427] },
   { energy_kev = 1039.2, percent = [9.23, 0.09] },
+]
+
+[Nb-92m]
+half_life_s = [876960, 1728]
+lines = [
+  { energy_kev = 511.0, percent = [0.142, 0] },
+  { energy_kev = 912.6, percent = [1.7847, 0.0992] },
+  { energy_kev = 934.44, percent = [99.15, 0.04] },
+  { energy_kev = 1847.5, percent = [0.85269, 0.0397] },
 ]
 
 [Zr-95]

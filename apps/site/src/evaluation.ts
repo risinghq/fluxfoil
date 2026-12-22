@@ -17,14 +17,19 @@ export interface Flux {
   alpha: Uncertain
   thermal_budget: Share[]
   epithermal_budget: Share[]
-  /** Empty when the monitors only just determine the flux. */
-  residuals: number[]
+  /** One per monitor, null when the fit says nothing about it. */
+  residuals: (number | null)[]
 }
 
 export interface Peak {
-  region: [first: number, last: number]
   net: number
   net_sigma: number
+  /** Null when a file gives the area. */
+  summed: Summed | null
+}
+
+export interface Summed {
+  region: [first: number, last: number]
   trace: { first: number; counts: number[]; continuum: number[] }
 }
 
@@ -38,8 +43,18 @@ export interface Monitor {
   target: string
   lines: Line[]
   rate: Uncertain
-  thermal_shielding: Uncertain
-  resonance_shielding: Uncertain
+  /** Null for a monitor of fast neutrons. */
+  shielding: { thermal: Uncertain; resonance: Uncertain } | null
+  /** Null without a cadmium cover. */
+  cadmium: Uncertain | null
+  /** Null for a monitor of slow neutrons. */
+  fast: FastFlux | null
+}
+
+export interface FastFlux {
+  flux: Uncertain
+  /** Half of the reactions happen above this energy. */
+  median_mev: number
 }
 
 export interface FittedPoint extends Line {

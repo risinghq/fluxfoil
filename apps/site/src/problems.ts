@@ -1,3 +1,4 @@
+import type { CountFile } from './engine'
 import {
   type Counting,
   type Measurement,
@@ -5,7 +6,9 @@ import {
   readsAsGammas,
   readsAsLines,
   readsAsResonances,
+  readsAsSides,
 } from './measurement'
+import { commaProblem, parse } from './number'
 
 export type Step = 'spectra' | 'irradiation' | 'detector' | 'monitors'
 
@@ -18,36 +21,57 @@ export interface Problem {
 
 const SYMBOL = /^[A-Z][a-z]?$/
 
-export function problemsOf(m: Measurement, files: string[]): Problem[] {
+/** `files` holds what each file says, by name, and `fast` the targets that need
+ * fast neutrons. */
+export function problemsOf(
+  m: Measurement,
+  files: Record<string, CountFile>,
+  fast: Set<string>,
+): Problem[] {
   const found: Problem[] = []
-  const report = (step: Step, field: string, message: string) => found.push({ step, field, message })
-  const above = (value: string) => Number(value) > 0 && Number.isFinite(Number(value))
-  const atLeastZero = (value: string) => value === '' || Number(value) >= 0
+  const report = (step: Step, field: string, message: string) =>
+    found.push({ step, field, message })
+  const above = (value: string) => parse(value) > 0 && Number.isFinite(parse(value))
+  const atLeastZero = (value: string) => parse(value) >= 0
+  /** Reports a refused `value`, and says so when its comma is the reason. */
+  const refuse = (step: Step, field: string, value: string, message: string) =>
+    report(step, field, commaProblem(value) ?? message)
 
   const optional = (step: Step, field: string, value: string) => {
-    if (value !== '' && !above(value)) report(step, field, 'Enter a number above zero.')
+    if (value !== '' && !above(value)) refuse(step, field, value, 'Enter a number above zero.')
+  }
+  const uncertainty = (step: Step, field: string, sigma: string) => {
+    if (!atLeastZero(sigma)) refuse(step, field, sigma, 'Enter an uncertainty of zero or more.')
   }
   const measured = (step: Step, field: string, value: string, sigma: string, missing: string) => {
-    if (!above(value)) report(step, field, missing)
-    else if (!atLeastZero(sigma)) report(step, field, 'Enter an uncertainty of zero or more.')
+    if (!above(value)) refuse(step, field, value, missing)
+    else uncertainty(step, field, sigma)
   }
   const fraction = (field: string, value: string, sigma: string) => {
-    if (Number(value) > 1) report('monitors', field, 'Enter a fraction, 1 at most.')
+    if (parse(value) > 1) report('monitors', field, 'Enter a fraction, 1 at most.')
     else measured('monitors', field, value, sigma, 'Enter a fraction above zero.')
   }
   const count = (step: Step, id: string, of: Counting) => {
-    if (!of.started) report(step, `${id}-started`, 'Enter when the count began.')
-    optional(step, `${id}-live`, of.live)
-    optional(step, `${id}-real`, of.real)
+    const file = files[of.spectrum]
+    if (!of.started && !file?.started) report(step, `${id}-started`, 'Enter when the count began.')
+    for (const time of ['live', 'real'] as const) {
+      const missing = file && file[time] === null && !of[time]
+      if (missing) report(step, `${id}-${time}`, `The file has no ${time} time. Enter it.`)
+      optional(step, `${id}-${time}`, of[time])
+    }
     if (!readsAsLines(of.lines)) {
-      report(step, `${id}-lines`, 'Write each line as 411.8, as 411.8 in 817-830, or as 411.8 x 1.02 ± 0.01.')
+      report(
+        step,
+        `${id}-lines`,
+        'Write each line as 411.8, as 411.8 in 817-830 or as 411.8 x 1.02 ± 0.01, with a comma and a space between lines.',
+      )
     }
   }
 
   const used = [m.calibration, ...m.monitors].map((of) => of.spectrum).filter(Boolean)
-  const absent = [...new Set(used)].filter((name) => !files.includes(name))
+  const absent = [...new Set(used)].filter((name) => !(name in files))
   if (absent.length > 0) report('spectra', 'files', `Add the missing files: ${absent.join(', ')}.`)
-  else if (files.length === 0) report('spectra', 'files', 'Choose your spectra.')
+  else if (Object.keys(files).length === 0) report('spectra', 'files', 'Choose your spectra.')
   else if (!m.calibration.spectrum) {
     report('spectra', 'files', 'Say which spectrum is of the calibration source.')
   } else if (m.monitors.length === 0) {
@@ -55,19 +79,23 @@ export function problemsOf(m: Measurement, files: string[]): Problem[] {
   }
 
   if (!m.end) report('irradiation', 'end', 'Enter when the irradiation ended.')
-  if (!above(m.duration)) report('irradiation', 'duration', 'Enter how long it lasted.')
+  measured('irradiation', 'duration', m.duration, '', 'Enter how long it lasted.')
   optional('irradiation', 'temperature', m.temperature)
-  if (m.alpha !== '' && !Number.isFinite(Number(m.alpha))) {
-    report('irradiation', 'alpha', 'Enter a number.')
+  if (!Number.isFinite(parse(m.alpha))) {
+    refuse('irradiation', 'alpha', m.alpha, 'Enter a number.')
   } else if (m.alpha === '' && m.alphaSigma !== '') {
     report('irradiation', 'alpha', 'Enter alpha, or clear its uncertainty.')
-  } else if (!atLeastZero(m.alphaSigma)) {
-    report('irradiation', 'alpha', 'Enter an uncertainty of zero or more.')
-  }
+  } else uncertainty('irradiation', 'alpha', m.alphaSigma)
 
-  const placed = m.points.filter((point) => above(point.energy) && above(point.channel))
-  if (placed.length < 2) {
+  const placed = m.points.filter((point) => point.energy && point.channel)
+  const misread = placed.flatMap((point) => [point.energy, point.channel]).find((v) => !above(v))
+  if (misread !== undefined) {
+    refuse('detector', 'channel-0', misread, 'Enter energies and channels above zero.')
+  } else if (placed.length === 1 || (placed.length === 0 && scaleOf(m, files) === 'missing')) {
     report('detector', 'channel-0', 'Give the channels of two or more energies.')
+  }
+  if (!readsAsSides(m.continuum)) {
+    report('detector', 'continuum', 'Write 4, or 4+8 for the left and the right.')
   }
   const c = m.calibration
   measured('detector', 'activity', c.activity, c.activitySigma, 'Enter the certified activity.')
@@ -89,6 +117,11 @@ export function problemsOf(m: Measurement, files: string[]): Problem[] {
       check('composition', 'Write each element with its mass fraction, as in Au 0.001, Al 0.999.')
     }
     optional('monitors', `${id}-density`, monitor.density)
+    if (monitor.cover) {
+      const missing = 'Enter the factor of the cover.'
+      measured('monitors', `${id}-cadmium`, monitor.cadmium, monitor.cadmiumSigma, missing)
+      if (parse(monitor.cadmium) > 1.2) check('cadmium', 'Enter a factor near 1, 1.2 at most.')
+    }
     if (monitor.shape === 'foil' && !monitor.thickness && !monitor.diameter) {
       check('thickness', 'Enter its thickness, or its diameter if it is round.')
     } else if (monitor.shape === 'foil') optional('monitors', `${id}-thickness`, monitor.thickness)
@@ -133,20 +166,31 @@ export function problemsOf(m: Measurement, files: string[]): Problem[] {
     }
     const missing = 'Enter a number above zero.'
     measured('monitors', `${id}-weight`, element.weight, element.weightSigma, missing)
-    if (!above(element.density)) report('monitors', `${id}-density`, missing)
+    measured('monitors', `${id}-density`, element.density, '', missing)
     if (element.absorption === '' || !atLeastZero(element.absorption)) {
-      report('monitors', `${id}-absorption`, 'Enter a number of zero or more.')
+      const message = 'Enter a number of zero or more.'
+      refuse('monitors', `${id}-absorption`, element.absorption, message)
     }
   })
   const enough = m.alpha === '' ? 3 : 2
-  if (m.monitors.length < enough) {
+  if (m.monitors.filter((monitor) => !fast.has(monitor.target)).length < enough) {
     report(
       'monitors',
       'add-monitor',
       m.alpha === ''
-        ? 'Add monitors until there are three. With two, give alpha on the Irradiation page.'
-        : 'Add monitors until there are two.',
+        ? 'Add monitors until three capture slow neutrons. With two, give alpha on the Irradiation page.'
+        : 'Add monitors until two capture slow neutrons.',
     )
   }
   return found
+}
+
+export type Scale = 'missing' | 'in the files' | 'not needed'
+
+/** Whether the files say which channel belongs to which energy. Peak areas need
+ * no such scale. */
+export function scaleOf(m: Measurement, files: Record<string, CountFile>): Scale {
+  const used = [m.calibration, ...m.monitors].flatMap((of) => files[of.spectrum] ?? [])
+  if (used.length === 0 || used.some((file) => file.counts && !file.channels)) return 'missing'
+  return used.some((file) => file.counts) ? 'in the files' : 'not needed'
 }

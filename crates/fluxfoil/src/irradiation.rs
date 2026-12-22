@@ -7,7 +7,7 @@ use toml::value::Datetime;
 
 use crate::catalogue::{Element, LineRow, ResonanceRow};
 use crate::error::{Error, Result};
-use crate::peak::Region;
+use crate::peak::{Region, Sides};
 use crate::uncertain::Measured;
 
 #[derive(Debug, Deserialize)]
@@ -76,8 +76,11 @@ impl Default for Model {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Detector {
-    /// Pairs of energy in keV and channel.
-    pub energy_points: Vec<[f64; 2]>,
+    /// Pairs of energy in keV and channel, in place of the energy scale of the
+    /// spectrum files.
+    pub energy_points: Option<Vec<[f64; 2]>>,
+    #[serde(default)]
+    pub continuum_channels: Sides,
     pub efficiency: Calibration,
 }
 
@@ -85,9 +88,10 @@ pub struct Detector {
 #[serde(deny_unknown_fields)]
 pub struct Calibration {
     pub source: Source,
+    /// The file with the spectrum, or with its peak areas.
     pub spectrum: String,
-    pub started: Datetime,
-    /// Counting times that replace the rounded ones in the spectrum file.
+    /// The start and the counting times replace those of the file.
+    pub started: Option<Datetime>,
     pub live: Option<f64>,
     pub real: Option<f64>,
     pub lines: Option<Vec<LineChoice>>,
@@ -102,11 +106,11 @@ pub struct Source {
     pub date: Datetime,
 }
 
-/// One spectrum and the lines to read from it.
+/// One file of a count and the lines to read from it.
 #[derive(Clone, Copy, Debug)]
 pub struct Count<'a> {
     pub spectrum: &'a str,
-    pub started: &'a Datetime,
+    pub started: Option<&'a Datetime>,
     pub live: Option<f64>,
     pub real: Option<f64>,
     pub lines: Option<&'a [LineChoice]>,
@@ -117,7 +121,7 @@ pub struct Count<'a> {
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(
     untagged,
-    expecting = "expected an energy in keV, or a table with `kev` and `region`, `correction` or both"
+    expecting = "expected an energy in keV, or a table with `kev` and any of `region`, `continuum` and `correction`"
 )]
 pub enum LineChoice {
     Energy(f64),
@@ -130,6 +134,8 @@ pub struct DetailedLine {
     pub kev: f64,
     /// Found automatically when absent.
     pub region: Option<Region>,
+    /// In place of `continuum_channels` of the detector.
+    pub continuum: Option<Sides>,
     /// Multiplies the net area.
     pub correction: Option<Measured>,
 }
@@ -149,6 +155,13 @@ impl LineChoice {
         }
     }
 
+    pub fn continuum(self) -> Option<Sides> {
+        match self {
+            Self::Energy(_) => None,
+            Self::Detailed(line) => line.continuum,
+        }
+    }
+
     pub fn correction(self) -> Option<Measured> {
         match self {
             Self::Energy(_) => None,
@@ -157,11 +170,11 @@ impl LineChoice {
     }
 
     fn check(self) -> Result<()> {
+        let place = |e: Error| e.within(format_args!("{} keV", self.energy_kev()));
         if self.correction().is_some_and(|c| !c.is_positive()) {
-            return Err(Error::new("correction must be above zero")
-                .within(format_args!("{} keV", self.energy_kev())));
+            return Err(place(Error::new("correction must be above zero")));
         }
-        Ok(())
+        check_sides(self.continuum().unwrap_or_default(), "continuum").map_err(place)
     }
 }
 
@@ -170,9 +183,10 @@ impl LineChoice {
 pub struct Monitor {
     pub name: String,
     pub target: String,
+    /// The file with the spectrum, or with its peak areas.
     pub spectrum: String,
-    pub started: Datetime,
-    /// Counting times that replace the rounded ones in the spectrum file.
+    /// The start and the counting times replace those of the file.
+    pub started: Option<Datetime>,
     pub live: Option<f64>,
     pub real: Option<f64>,
     pub lines: Option<Vec<LineChoice>>,
@@ -186,6 +200,9 @@ pub struct Monitor {
     pub diameter_mm: Option<f64>,
     /// Known factors, in place of those a shape gives.
     pub shielding: Option<Factors>,
+    /// For a monitor under cadmium, the share of its epithermal reactions that
+    /// the cover lets through.
+    pub cadmium: Option<Measured>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -217,6 +234,8 @@ impl Irradiation {
         if !self.detector.efficiency.source.activity_bq.is_positive() {
             return Err(Error::new("activity_bq must be above zero").within("source"));
         }
+        check_sides(self.detector.continuum_channels, "continuum_channels")
+            .map_err(|e| e.within("[detector]"))?;
         check_lines(self.detector.efficiency.lines.as_deref())
             .map_err(|e| e.within("[detector.efficiency]"))?;
         for (name, element) in &self.elements {
@@ -270,7 +289,7 @@ impl Calibration {
     pub fn count(&self) -> Count<'_> {
         Count {
             spectrum: &self.spectrum,
-            started: &self.started,
+            started: self.started.as_ref(),
             live: self.live,
             real: self.real,
             lines: self.lines.as_deref(),
@@ -282,7 +301,7 @@ impl Monitor {
     pub fn count(&self) -> Count<'_> {
         Count {
             spectrum: &self.spectrum,
-            started: &self.started,
+            started: self.started.as_ref(),
             live: self.live,
             real: self.real,
             lines: self.lines.as_deref(),
@@ -303,6 +322,15 @@ impl Monitor {
             }
         }
         check_lines(self.lines.as_deref())?;
+        if let Some(factor) = self.cadmium {
+            // A resonance that the cover scatters into can lift it above 1.
+            if !factor.is_positive() || factor.value() > 1.2 {
+                return Err(Error::new(
+                    "`cadmium` is the share of the epithermal reactions that passes the cover, \
+                     close to 1",
+                ));
+            }
+        }
         if let Some(factors) = &self.shielding {
             if self.shape.is_some() || self.thickness_mm.is_some() || self.diameter_mm.is_some() {
                 return Err(Error::new(
@@ -340,6 +368,16 @@ fn check_lines(lines: Option<&[LineChoice]>) -> Result<()> {
         .unwrap_or_default()
         .iter()
         .try_for_each(|line| line.check())
+}
+
+fn check_sides(sides: Sides, key: &str) -> Result<()> {
+    if sides.left > 0 && sides.right > 0 {
+        Ok(())
+    } else {
+        Err(Error::new(format!(
+            "{key} needs one channel or more on each side"
+        )))
+    }
 }
 
 fn check_element(element: &Element) -> Result<()> {

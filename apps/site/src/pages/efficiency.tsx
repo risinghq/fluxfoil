@@ -26,7 +26,10 @@ export function EfficiencyPage() {
           </For>
         </div>
       </details>
-      <Onward href="/spectra" title={result().own ? 'Change your measurement' : 'Evaluate your spectra'}>
+      <Onward
+        href="/spectra"
+        title={result().own ? 'Change your measurement' : 'Evaluate your spectra'}
+      >
         Next
       </Onward>
     </Page>

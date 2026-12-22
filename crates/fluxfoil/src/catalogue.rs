@@ -27,7 +27,9 @@ pub struct Element {
     pub absorption: f64,
 }
 
-/// A nuclide that captures neutrons, with the data of its (n,γ) reaction.
+/// A nuclide and the reaction of it that a monitor is counted by. A capture
+/// has the name of the nuclide, as `Au-197`, and a threshold reaction names
+/// itself, as `Ni-58(n,p)`.
 #[derive(Clone, Debug)]
 pub struct Target {
     pub name: String,
@@ -36,16 +38,37 @@ pub struct Target {
     pub product: String,
     /// Of the product.
     pub decay: Decay,
-    /// Capture cross section at 2200 m/s, in barn.
+    /// Energies of the lines to use when the input names none.
+    pub lines_kev: Vec<f64>,
+    pub reaction: Reaction,
+}
+
+#[derive(Clone, Debug)]
+pub enum Reaction {
+    Capture(Capture),
+    Threshold(Threshold),
+}
+
+/// The (n,γ) reaction, which thermal and epithermal neutrons cause.
+#[derive(Clone, Debug)]
+pub struct Capture {
+    /// Cross section at 2200 m/s, in barn.
     pub thermal: Uncertain,
     /// Resonance integral above 0.55 eV with its 1/v part, in barn.
     pub integral: Uncertain,
     pub westcott: f64,
-    /// Energies of the lines to use when the input names none.
-    pub lines_kev: Vec<f64>,
     pub effective_energy_ev: Uncertain,
     /// Empty when the input gives a target without them.
     pub resonances: Vec<Resonance>,
+}
+
+/// A reaction that only fast neutrons cause.
+#[derive(Clone, Debug)]
+pub struct Threshold {
+    /// Mean cross section for the fission neutrons of U-235, in barn.
+    pub average: Uncertain,
+    /// Half of the reactions in that spectrum happen above this energy.
+    pub median_mev: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -107,6 +130,16 @@ struct TargetRow {
     thermal: Measured,
     integral: Measured,
     westcott: f64,
+    lines_kev: Vec<f64>,
+}
+
+#[derive(Deserialize)]
+struct ThresholdRow {
+    element: String,
+    abundance: Measured,
+    product: String,
+    average_mb: Measured,
+    median_mev: f64,
     lines_kev: Vec<f64>,
 }
 
@@ -176,12 +209,15 @@ impl Catalogue {
         look_up(&self.decays, nuclide, "radionuclide")
     }
 
+    /// Every target, by name.
     pub fn targets(&self) -> impl Iterator<Item = &Target> {
         self.targets.values()
     }
 
     fn read() -> Self {
-        let targets: BTreeMap<String, TargetRow> = table(include_str!("../data/targets.toml"));
+        let captures: BTreeMap<String, TargetRow> = table(include_str!("../data/targets.toml"));
+        let thresholds: BTreeMap<String, ThresholdRow> =
+            table(include_str!("../data/thresholds.toml"));
         let mut resonances: BTreeMap<String, ResonanceTable> =
             table(include_str!("../data/resonances.toml"));
         let decays: BTreeMap<String, DecayRow> = table(include_str!("../data/decay.toml"));
@@ -189,16 +225,18 @@ impl Catalogue {
             .into_iter()
             .map(|(name, row)| (name.clone(), row.named(&name)))
             .collect();
+        let captures = captures.into_iter().map(|(name, row)| {
+            let resonances = resonances.remove(&name).expect("every target has a table");
+            let decay = decays[&row.product].clone();
+            (name.clone(), row.with(name, resonances, decay))
+        });
+        let thresholds = thresholds.into_iter().map(|(name, row)| {
+            let decay = decays[&row.product].clone();
+            (name.clone(), row.with(name, decay))
+        });
         Self {
             elements: table(include_str!("../data/elements.toml")),
-            targets: targets
-                .into_iter()
-                .map(|(name, row)| {
-                    let resonances = resonances.remove(&name).expect("every target has a table");
-                    let decay = decays[&row.product].clone();
-                    (name.clone(), row.with(name, resonances, decay))
-                })
-                .collect(),
+            targets: captures.chain(thresholds).collect(),
             decays,
         }
     }
@@ -222,16 +260,21 @@ impl OwnTarget {
                 lines: self.lines.clone(),
             }
             .named(&self.product),
-            thermal: measured(self.thermal, "thermal cross section"),
-            integral: measured(self.integral, "resonance integral"),
-            westcott: self.westcott,
             lines_kev: self.lines.iter().map(|line| line.energy_kev).collect(),
-            effective_energy_ev: measured(self.effective_energy_ev, "effective resonance energy"),
-            resonances: self
-                .resonances
-                .iter()
-                .map(|row| row.at_mass(mass_ratio))
-                .collect(),
+            reaction: Reaction::Capture(Capture {
+                thermal: measured(self.thermal, "thermal cross section"),
+                integral: measured(self.integral, "resonance integral"),
+                westcott: self.westcott,
+                effective_energy_ev: measured(
+                    self.effective_energy_ev,
+                    "effective resonance energy",
+                ),
+                resonances: self
+                    .resonances
+                    .iter()
+                    .map(|row| row.at_mass(mass_ratio))
+                    .collect(),
+            }),
         }
     }
 }
@@ -241,28 +284,51 @@ impl TargetRow {
         let energy = table.effective_energy_ev;
         Target {
             abundance: self.abundance.from_source(format!("{name} abundance")),
-            thermal: self
-                .thermal
-                .from_source(format!("{name} thermal cross section")),
-            integral: self
-                .integral
-                .from_source(format!("{name} resonance integral")),
-            effective_energy_ev: Uncertain::new(
-                energy,
-                EFFECTIVE_ENERGY_SPREAD * energy,
-                format!("{name} effective resonance energy"),
-            ),
-            resonances: table
-                .resonances
-                .iter()
-                .map(|row| row.at_mass(table.mass_ratio))
-                .collect(),
-            name,
             element: self.element,
             product: self.product,
             decay,
-            westcott: self.westcott,
             lines_kev: self.lines_kev,
+            reaction: Reaction::Capture(Capture {
+                thermal: self
+                    .thermal
+                    .from_source(format!("{name} thermal cross section")),
+                integral: self
+                    .integral
+                    .from_source(format!("{name} resonance integral")),
+                westcott: self.westcott,
+                effective_energy_ev: Uncertain::new(
+                    energy,
+                    EFFECTIVE_ENERGY_SPREAD * energy,
+                    format!("{name} effective resonance energy"),
+                ),
+                resonances: table
+                    .resonances
+                    .iter()
+                    .map(|row| row.at_mass(table.mass_ratio))
+                    .collect(),
+            }),
+            name,
+        }
+    }
+}
+
+impl ThresholdRow {
+    fn with(self, name: String, decay: Decay) -> Target {
+        let nuclide = name.split('(').next().unwrap_or(&name).to_owned();
+        let average = self
+            .average_mb
+            .from_source(format!("{name} mean cross section"));
+        Target {
+            abundance: self.abundance.from_source(format!("{nuclide} abundance")),
+            element: self.element,
+            product: self.product,
+            decay,
+            lines_kev: self.lines_kev,
+            reaction: Reaction::Threshold(Threshold {
+                average: Uncertain::linear(0.0, [(1e-3, &average)]),
+                median_mev: self.median_mev,
+            }),
+            name,
         }
     }
 }

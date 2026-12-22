@@ -1,58 +1,18 @@
-//! Gamma spectra and the energy scale of their channels.
+//! Gamma spectra, their counting times and the energy scale of their channels.
 
 use crate::error::{Error, Result};
 use crate::linear;
 
-/// Counts per channel with the counting times in seconds.
+/// Counts per channel.
 #[derive(Clone, Debug)]
 pub struct Spectrum {
-    pub live: f64,
-    pub real: f64,
     counts: Vec<f64>,
 }
 
 impl Spectrum {
     /// `counts[0]` belongs to channel 1.
-    pub fn new(live: f64, real: f64, counts: Vec<f64>) -> Result<Self> {
-        if !(live > 0.0 && real.is_finite()) {
-            return Err(Error::new(format!("live time {live} s is not above zero")));
-        }
-        if real < live {
-            return Err(Error::new(format!(
-                "real time {real} s is shorter than live time {live} s"
-            )));
-        }
-        Ok(Self { live, real, counts })
-    }
-
-    /// Reads a TKA file: one number per line, the live and the real time in
-    /// place of the first two channels.
-    pub fn from_tka(text: &str) -> Result<Self> {
-        let mut numbers = Vec::new();
-        for (index, line) in text.lines().enumerate() {
-            let line = line.trim();
-            if line.is_empty() {
-                continue;
-            }
-            match line.parse::<f64>() {
-                Ok(number) if number >= 0.0 && number.is_finite() => numbers.push(number),
-                _ => {
-                    return Err(Error::new(format!(
-                        "line {} is `{line}`, not a count",
-                        index + 1
-                    )));
-                }
-            }
-        }
-        let [live, real, ..] = numbers[..] else {
-            return Err(Error::new("the file has no counting times"));
-        };
-        numbers[..2].fill(0.0);
-        Self::new(live, real, numbers)
-    }
-
-    pub fn with_times(self, live: f64, real: f64) -> Result<Self> {
-        Self::new(live, real, self.counts)
+    pub fn new(counts: Vec<f64>) -> Self {
+        Self { counts }
     }
 
     pub fn channels(&self) -> usize {
@@ -65,10 +25,38 @@ impl Spectrum {
     }
 }
 
-/// Channel as a polynomial in energy, through points read off a spectrum.
+/// How long a count lasted, in seconds.
+#[derive(Clone, Copy, Debug)]
+pub struct Times {
+    pub live: f64,
+    pub real: f64,
+}
+
+impl Times {
+    pub fn new(live: f64, real: f64) -> Result<Self> {
+        if !(live > 0.0 && real.is_finite()) {
+            return Err(Error::new(format!("live time {live} s is not above zero")));
+        }
+        if real < live {
+            return Err(Error::new(format!(
+                "real time {real} s is shorter than live time {live} s"
+            )));
+        }
+        Ok(Self { live, real })
+    }
+}
+
+/// Which channel an energy falls in.
 #[derive(Clone, Debug)]
-pub struct EnergyScale {
-    coefficients: Vec<f64>,
+pub struct EnergyScale(Form);
+
+/// Coefficients from the constant up.
+#[derive(Clone, Debug)]
+enum Form {
+    /// Channel as a polynomial in energy, through points read off a spectrum.
+    ByEnergy(Vec<f64>),
+    /// Energy as a polynomial in channel, as a spectrum file has it.
+    ByChannel(Vec<f64>),
 }
 
 impl EnergyScale {
@@ -85,23 +73,48 @@ impl EnergyScale {
             .then(|| linear::estimator(&design, &vec![1.0; points.len()]))
             .flatten()
             .ok_or_else(|| Error::new("the energy scale needs two or more different points"))?;
-        let scale = Self {
-            coefficients: linear::apply(&estimator, &channels),
-        };
+        let scale = Self(Form::ByEnergy(linear::apply(&estimator, &channels)));
         if points.iter().any(|p| scale.channels_per_kev(p[0]) <= 0.0) {
             return Err(Error::new("the channels do not rise with the energy"));
         }
         Ok(scale)
     }
 
+    /// The energy in keV as a polynomial in the channel, for a spectrum of
+    /// `channels` channels.
+    pub fn calibrated(coefficients: Vec<f64>, channels: usize) -> Result<Self> {
+        let rises = (1..=channels).all(|c| slope(&coefficients, c as f64) > 0.0);
+        if !rises || !coefficients.iter().all(|c| c.is_finite()) {
+            return Err(Error::new("the energies do not rise with the channel"));
+        }
+        Ok(Self(Form::ByChannel(coefficients)))
+    }
+
     pub fn channel(&self, energy_kev: f64) -> f64 {
-        self.coefficients
-            .iter()
-            .rev()
-            .fold(0.0, |sum, c| sum * energy_kev + c)
+        match &self.0 {
+            Form::ByEnergy(coefficients) => polynomial(coefficients, energy_kev),
+            Form::ByChannel(coefficients) => {
+                // Newton's method. A scale is almost a straight line.
+                let mut channel = (energy_kev - coefficients[0]) / coefficients[1];
+                for _ in 0..8 {
+                    let away = polynomial(coefficients, channel) - energy_kev;
+                    channel -= away / slope(coefficients, channel);
+                }
+                channel
+            }
+        }
     }
 
     pub fn channels_per_kev(&self, energy_kev: f64) -> f64 {
         self.channel(energy_kev + 0.5) - self.channel(energy_kev - 0.5)
     }
+}
+
+fn polynomial(coefficients: &[f64], x: f64) -> f64 {
+    coefficients.iter().rev().fold(0.0, |sum, c| sum * x + c)
+}
+
+fn slope(coefficients: &[f64], x: f64) -> f64 {
+    let terms = coefficients.iter().enumerate().skip(1).rev();
+    terms.fold(0.0, |sum, (k, c)| sum * x + k as f64 * c)
 }

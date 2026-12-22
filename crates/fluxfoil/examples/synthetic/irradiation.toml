@@ -1,5 +1,5 @@
-# Spectra computed by main.rs for a thermal flux of 5e11 and an epithermal
-# flux of 1e10 per cm² and second, with an alpha of 0.08.
+# Spectra computed by main.rs for a thermal flux of 5e11, an epithermal flux of
+# 1e10 and a fast flux of 2e11 per cm² and second, with an alpha of 0.08.
 name = "Synthetic irradiation"
 
 [irradiation]
@@ -64,3 +64,21 @@ started = 2026-03-03T18:00:00
 mass_mg = [60.00, 0.02]
 shape = "foil"
 thickness_mm = 0.1
+
+[[monitor]]
+name = "covered gold"
+target = "Au-197"
+spectrum = "gold-cadmium.TKA"
+started = 2026-03-05T09:00:00
+mass_mg = [5.00, 0.02]
+composition = { Au = 0.001, Al = 0.999 }
+shape = "wire"
+diameter_mm = 0.5
+cadmium = [0.991, 0.01]
+
+[[monitor]]
+name = "nickel"
+target = "Ni-58(n,p)"
+spectrum = "nickel.TKA"
+started = 2026-03-13T09:00:00
+mass_mg = [100.00, 0.02]

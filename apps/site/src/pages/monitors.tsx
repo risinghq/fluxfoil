@@ -1,11 +1,19 @@
 import { useNavigate } from '@solidjs/router'
 import { createSignal, flush, For, onSettled, Show } from 'solid-js'
-import { targetLabel } from '../elements'
-import { CountingOptions, goTo, Input, Measured, ProblemText, Select } from '../fields'
+import {
+  CountingOptions,
+  goTo,
+  Input,
+  Measured,
+  ProblemText,
+  Select,
+  Started,
+  TargetOptions,
+} from '../fields'
 import { type Monitor, newMonitor } from '../measurement'
 import { STEPS } from '../nav'
 import { OwnData } from '../own-data'
-import { catalogue, change, measurement, names, problems, solve } from '../session'
+import { change, cover, fast, measurement, names, problems, retarget, solve } from '../session'
 import { StepPage } from '../step'
 
 export function MonitorsPage() {
@@ -84,7 +92,7 @@ function MonitorFields(props: { monitor: Monitor; at: number }) {
   let card!: HTMLDetailsElement
   const id = () => `monitor-${props.at}`
   const m = () => props.monitor
-  const set = (key: keyof Monitor, value: string) =>
+  const set = (key: Exclude<keyof Monitor, 'cover'>, value: string) =>
     change((all) => void (all.monitors[props.at][key] = value))
   const lacking = (at: number) => problems().some((p) => p.field.startsWith(`monitor-${at}-`))
 
@@ -106,14 +114,13 @@ function MonitorFields(props: { monitor: Monitor; at: number }) {
         <div class="pair">
           <Select
             id={`${id()}-target`}
-            label="Element that captures"
+            label="Element that reacts"
             value={m().target}
-            onValue={(v) => set('target', v)}
-            options={[
-              ['', 'Choose'],
-              ...catalogue()!.map((target): [string, string] => [target.name, targetLabel(target)]),
-            ]}
-          />
+            onValue={(v) => change((all) => retarget(all.monitors[props.at], v))}
+            options={[['', 'Choose']]}
+          >
+            <TargetOptions value={m().target} />
+          </Select>
           <Select
             id={`${id()}-spectrum`}
             label="Spectrum"
@@ -122,13 +129,7 @@ function MonitorFields(props: { monitor: Monitor; at: number }) {
             options={[['', 'Choose'], ...names().map((name): [string, string] => [name, name])]}
           />
         </div>
-        <Input
-          id={`${id()}-started`}
-          label="Start of its count"
-          kind="moment"
-          value={m().started}
-          onValue={(v) => set('started', v)}
-        />
+        <Started id={id()} of={m()} onValue={(v) => set('started', v)} />
         <Measured
           id={`${id()}-mass`}
           label="Mass of the whole piece"
@@ -146,52 +147,87 @@ function MonitorFields(props: { monitor: Monitor; at: number }) {
           value={m().composition}
           onValue={(v) => set('composition', v)}
         />
-        <div class="pair">
+        <Show when={!fast().has(m().target)}>
+          <div class="pair">
+            <Select
+              id={`${id()}-shape`}
+              label="Shape"
+              value={m().shape}
+              onValue={(v) => set('shape', v)}
+              options={SHAPES}
+            />
+            <Show when={m().shape === 'foil'}>
+              <Input
+                id={`${id()}-thickness`}
+                label="Thickness"
+                kind="number"
+                unit="mm"
+                value={m().thickness}
+                onValue={(v) => set('thickness', v)}
+              />
+            </Show>
+            <Show
+              when={
+                m().shape === 'wire' ||
+                m().shape === 'sphere' ||
+                (m().shape === 'foil' && !m().thickness)
+              }
+            >
+              <Input
+                id={`${id()}-diameter`}
+                label={m().shape === 'foil' ? 'Or diameter, if round' : 'Diameter'}
+                kind="number"
+                unit="mm"
+                value={m().diameter}
+                onValue={(v) => set('diameter', v)}
+              />
+            </Show>
+          </div>
+          <Show when={m().shape === 'known'}>
+            <Measured
+              id={`${id()}-thermalFactor`}
+              label="Thermal self-shielding factor"
+              value={m().thermalFactor}
+              onValue={(v) => set('thermalFactor', v)}
+              sigma={m().thermalFactorSigma}
+              onSigma={(v) => set('thermalFactorSigma', v)}
+            />
+            <Measured
+              id={`${id()}-resonanceFactor`}
+              label="Resonance self-shielding factor"
+              value={m().resonanceFactor}
+              onValue={(v) => set('resonanceFactor', v)}
+              sigma={m().resonanceFactorSigma}
+              onSigma={(v) => set('resonanceFactorSigma', v)}
+            />
+          </Show>
           <Select
-            id={`${id()}-shape`}
-            label="Shape"
-            value={m().shape}
-            onValue={(v) => set('shape', v)}
-            options={SHAPES}
+            id={`${id()}-cover`}
+            label="Cover while irradiated"
+            value={m().cover}
+            onValue={(v) =>
+              change((all) => {
+                const monitor = all.monitors[props.at]
+                if (v === 'cadmium') cover(monitor)
+                else monitor.cover = ''
+              })
+            }
+            options={[
+              ['', 'None'],
+              ['cadmium', 'Cadmium'],
+            ]}
           />
-          <Show when={m().shape === 'foil'}>
-            <Input
-              id={`${id()}-thickness`}
-              label="Thickness"
-              kind="number"
-              unit="mm"
-              value={m().thickness}
-              onValue={(v) => set('thickness', v)}
+          <Show when={m().cover === 'cadmium'}>
+            <Measured
+              id={`${id()}-cadmium`}
+              label="Cadmium transmission factor"
+              hint="The share of the epithermal captures left under the cover: 0.991 for gold and close to 1 for most others, under 1 mm."
+              value={m().cadmium}
+              onValue={(v) => set('cadmium', v)}
+              sigma={m().cadmiumSigma}
+              onSigma={(v) => set('cadmiumSigma', v)}
             />
           </Show>
-          <Show when={m().shape === 'wire' || m().shape === 'sphere' || (m().shape === 'foil' && !m().thickness)}>
-            <Input
-              id={`${id()}-diameter`}
-              label={m().shape === 'foil' ? 'Or diameter, if round' : 'Diameter'}
-              kind="number"
-              unit="mm"
-              value={m().diameter}
-              onValue={(v) => set('diameter', v)}
-            />
-          </Show>
-        </div>
-        <Show when={m().shape === 'known'}>
-          <Measured
-            id={`${id()}-thermalFactor`}
-            label="Thermal self-shielding factor"
-            value={m().thermalFactor}
-            onValue={(v) => set('thermalFactor', v)}
-            sigma={m().thermalFactorSigma}
-            onSigma={(v) => set('thermalFactorSigma', v)}
-          />
-          <Measured
-            id={`${id()}-resonanceFactor`}
-            label="Resonance self-shielding factor"
-            value={m().resonanceFactor}
-            onValue={(v) => set('resonanceFactor', v)}
-            sigma={m().resonanceFactorSigma}
-            onSigma={(v) => set('resonanceFactorSigma', v)}
-          />
         </Show>
         <CountingOptions id={id()} of={m()} onValue={set}>
           <Input

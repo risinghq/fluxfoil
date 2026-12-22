@@ -1,8 +1,12 @@
 /** A measurement as a person fills it in. Every value is the text of its field,
  * so a half-typed one survives. */
 
+import { LANDMARKS } from './engine'
+import { ambiguous, NUMBER, parse } from './number'
+
 export interface Counting {
   spectrum: string
+  /** These three are empty when the file gives them. */
   started: string
   live: string
   real: string
@@ -32,7 +36,13 @@ export interface Monitor extends Counting {
   thermalFactorSigma: string
   resonanceFactor: string
   resonanceFactorSigma: string
+  cover: Cover
+  /** The cadmium transmission factor, under such a cover. */
+  cadmium: string
+  cadmiumSigma: string
 }
+
+export type Cover = '' | 'cadmium'
 
 /** A nuclide whose data the person gives. */
 export interface Nuclide {
@@ -75,7 +85,10 @@ export interface Measurement {
   alpha: string
   alphaSigma: string
   temperature: string
+  /** Without channels, each file has its own scale. */
   points: EnergyPoint[]
+  /** Channels on each side of a peak that give its continuum. */
+  continuum: string
   calibration: Calibration
   monitors: Monitor[]
   nuclides: Nuclide[]
@@ -93,9 +106,6 @@ const counting = (spectrum = ''): Counting => ({
   lines: '',
 })
 
-/** Three strong lines of Eu-152 that span its spectrum. */
-const POINTS = ['121.78', '344.28', '1408.01']
-
 export const blank = (): Measurement => ({
   name: '',
   end: '',
@@ -104,7 +114,8 @@ export const blank = (): Measurement => ({
   alpha: '',
   alphaSigma: '',
   temperature: '',
-  points: POINTS.map((energy) => ({ energy, channel: '' })),
+  points: LANDMARKS.map((energy) => ({ energy: String(energy), channel: '' })),
+  continuum: '',
   calibration: {
     ...counting(),
     nuclide: 'Eu-152',
@@ -133,6 +144,9 @@ export const newMonitor = (name: string, target: string, spectrum: string): Moni
   thermalFactorSigma: '',
   resonanceFactor: '',
   resonanceFactorSigma: '',
+  cover: '',
+  cadmium: '',
+  cadmiumSigma: '',
 })
 
 export const newNuclide = (): Nuclide => ({
@@ -162,25 +176,36 @@ export const newElement = (): Element => ({
   absorption: '',
 })
 
-const NUMBER = String.raw`\d*\.?\d+(?:[eE][+-]?\d+)?`
 /** `Au 0.001`, or `Au 0.001 ± 0.00002`. */
 const PART = new RegExp(String.raw`^([A-Z][a-z]?)\s+(${NUMBER})(?:\s*±\s*(${NUMBER}))?$`)
-/** `411.8`, with ` in 817-830`, ` x 1.02 ± 0.01` or both after it. */
+/** `4`, or `4+8` for the left and the right. */
+const SIDES = String.raw`(\d+)(?:\s*\+\s*(\d+))?`
+/** `411.8`, then any of ` in 817-830`, ` sides 4+8` and ` x 1.02 ± 0.01`. */
 const LINE = new RegExp(
-  String.raw`^(${NUMBER})(?:\s+in\s+(\d+)\s*[-–]\s*(\d+))?(?:\s*[x×*]\s*(${NUMBER})(?:\s*±\s*(${NUMBER}))?)?$`,
+  String.raw`^(${NUMBER})(?:\s+in\s+(\d+)\s*[-–]\s*(\d+))?(?:\s+sides\s+${SIDES})?(?:\s*[x×*]\s*(${NUMBER})(?:\s*±\s*(${NUMBER}))?)?$`,
 )
 /** An energy and its photons per 100 decays: `1293.6 84.8 ± 1.2`. */
 const GAMMA = new RegExp(String.raw`^(${NUMBER})\s+(${NUMBER})(?:\s*±\s*(${NUMBER}))?$`)
 /** Energy, spin factor, neutron width and capture width. */
-const RESONANCE = new RegExp(`^${Array(4).fill(`(${NUMBER})`).join(String.raw`\s+`)}$`)
+const RESONANCE = new RegExp(
+  `^${Array(4)
+    .fill(`(${NUMBER})`)
+    .join(String.raw`\s+`)}$`,
+)
 
+/** A comma between two digits is a decimal mark, and any other one separates. */
 const items = (text: string) =>
   text
-    .split(',')
+    .split(/;|,(?!\d)|(?<!\d),/)
     .map((item) => item.trim())
     .filter((item) => item !== '')
 
-const matches = (text: string, form: RegExp) => items(text).map((item) => form.exec(item))
+const matches = (text: string, form: RegExp) =>
+  items(text).map((item) => {
+    const match = form.exec(item)
+    return match?.some((part) => part && ambiguous(part)) ? null : match
+  })
+export const readsAsSides = (text: string) => text === '' || sides(text) !== undefined
 export const readsAsComposition = (text: string) => !matches(text, PART).includes(null)
 export const readsAsLines = (text: string) => !matches(text, LINE).includes(null)
 export const readsAsGammas = (text: string) =>
@@ -194,7 +219,7 @@ export function toToml(m: Measurement): string {
       .filter((line) => line !== '')
       .join('\n')
   const c = m.calibration
-  const seconds = m.duration && String(Number(m.duration) * UNITS[m.unit])
+  const seconds = m.duration && String(parse(m.duration) * UNITS[m.unit])
   const points = m.points
     .filter((point) => point.energy && point.channel)
     .map((point) => `[${number(point.energy)}, ${number(point.channel)}]`)
@@ -220,7 +245,10 @@ export function toToml(m: Measurement): string {
       ['alpha', measured(m.alpha, m.alphaSigma)],
       ['neutron_temperature_k', number(m.temperature)],
     ]),
-    table('[detector]', [['energy_points', `[${points.join(', ')}]`]]),
+    table('[detector]', [
+      ['energy_points', list(points)],
+      ['continuum_channels', sides(m.continuum)],
+    ]),
     table('[detector.efficiency]', [
       ['source', `{ ${source.join(', ')} }`],
       ...count(c),
@@ -238,6 +266,7 @@ export function toToml(m: Measurement): string {
         ['thickness_mm', monitor.shape === 'foil' ? number(monitor.thickness) : undefined],
         ['diameter_mm', shaped(monitor) ? number(monitor.diameter) : undefined],
         ['shielding', factors(monitor)],
+        ['cadmium', monitor.cover && measured(monitor.cadmium, monitor.cadmiumSigma)],
       ]),
     ),
     ...m.nuclides.map((nuclide) =>
@@ -266,7 +295,7 @@ export function toToml(m: Measurement): string {
 }
 
 const text = (value: string) => JSON.stringify(value)
-const number = (value: string) => value && String(Number(value))
+const number = (value: string) => value && String(parse(value))
 const measured = (value: string, sigma: string) =>
   sigma ? `[${number(value)}, ${number(sigma)}]` : number(value)
 /** A date field leaves out seconds that are zero, and TOML asks for them. */
@@ -310,10 +339,17 @@ function composition(value: string): string | undefined {
   return `{ ${parts.map(([, element, share, sigma]) => `${element} = ${measured(share, sigma)}`).join(', ')} }`
 }
 
+function sides(value: string): string | undefined {
+  const match = new RegExp(`^${SIDES}$`).exec(value.trim())
+  return match ? pairOfSides(match[1], match[2]) : undefined
+}
+const pairOfSides = (left: string, right?: string) => (right ? `[${left}, ${right}]` : left)
+
 function lines(value: string): string | undefined {
-  const line = ([, kev, first, last, factor, sigma]: RegExpExecArray) => {
+  const line = ([, kev, first, last, left, right, factor, sigma]: RegExpExecArray) => {
     const more = [
       first && `region = [${first}, ${last}]`,
+      left && `continuum = ${pairOfSides(left, right)}`,
       factor && `correction = ${measured(factor, sigma)}`,
     ].filter(Boolean)
     return more.length > 0 ? `{ ${[`kev = ${number(kev)}`, ...more].join(', ')} }` : number(kev)
@@ -326,13 +362,16 @@ function lines(value: string): string | undefined {
 }
 
 type Measured = number | [value: number, sigma: number]
+type Sides = number | [left: number, right: number]
 
 interface InputCounting {
   spectrum: string
-  started: string
+  started?: string
   live?: number
   real?: number
-  lines?: (number | { kev: number; region?: [number, number]; correction?: Measured })[]
+  lines?: (
+    number | { kev: number; region?: [number, number]; continuum?: Sides; correction?: Measured }
+  )[]
 }
 
 /** An input file as JSON, with its dates as text. */
@@ -341,7 +380,8 @@ export interface Input {
   irradiation: { end: string; seconds: number }
   flux?: { alpha?: Measured; neutron_temperature_k?: number }
   detector: {
-    energy_points: [energy: number, channel: number][]
+    energy_points?: [energy: number, channel: number][]
+    continuum_channels?: Sides
     efficiency: InputCounting & {
       source: { nuclide: string; activity_bq: Measured; date: string }
       degree?: number
@@ -357,6 +397,7 @@ export interface Input {
     thickness_mm?: number
     diameter_mm?: number
     shielding?: { thermal: Measured; resonance: Measured }
+    cadmium?: Measured
   })[]
   target?: Record<
     string,
@@ -392,10 +433,12 @@ export function fromInput(input: Input): Measurement {
     alpha,
     alphaSigma,
     temperature: shown(input.flux?.neutron_temperature_k),
-    points: input.detector.energy_points.map(([energy, channel]) => ({
-      energy: shown(energy),
-      channel: shown(channel),
-    })),
+    points:
+      input.detector.energy_points?.map(([energy, channel]) => ({
+        energy: shown(energy),
+        channel: shown(channel),
+      })) ?? blank().points,
+    continuum: besides(input.detector.continuum_channels),
     calibration: {
       ...fromCounting(count),
       nuclide: source.nuclide,
@@ -408,6 +451,7 @@ export function fromInput(input: Input): Measurement {
       const [mass, massSigma] = pair(monitor.mass_mg)
       const [thermalFactor, thermalFactorSigma] = pair(monitor.shielding?.thermal)
       const [resonanceFactor, resonanceFactorSigma] = pair(monitor.shielding?.resonance)
+      const [cadmium, cadmiumSigma] = pair(monitor.cadmium)
       return {
         ...fromCounting(monitor),
         name: monitor.name,
@@ -425,6 +469,9 @@ export function fromInput(input: Input): Measurement {
         thermalFactorSigma,
         resonanceFactor,
         resonanceFactorSigma,
+        cover: monitor.cadmium === undefined ? '' : 'cadmium',
+        cadmium,
+        cadmiumSigma,
       }
     }),
     nuclides: Object.entries(input.target ?? {}).map(([name, own]) => {
@@ -472,19 +519,22 @@ const shown = (value?: number) => (value === undefined ? '' : String(value))
 const pair = (value?: Measured): [string, string] =>
   Array.isArray(value) ? [shown(value[0]), shown(value[1])] : [shown(value), '']
 
+const besides = (sides?: Sides) => (Array.isArray(sides) ? sides.join('+') : shown(sides))
+
 const written = (value: Measured) => pair(value).filter(Boolean).join(' ± ')
 
 const fromCounting = (count: InputCounting): Counting => ({
   spectrum: count.spectrum,
-  started: local(count.started),
+  started: count.started === undefined ? '' : local(count.started),
   live: shown(count.live),
   real: shown(count.real),
   lines: (count.lines ?? [])
     .map((line) => {
       if (typeof line === 'number') return shown(line)
       const region = line.region ? ` in ${line.region.join('-')}` : ''
+      const continuum = line.continuum === undefined ? '' : ` sides ${besides(line.continuum)}`
       const correction = line.correction === undefined ? '' : ` x ${written(line.correction)}`
-      return `${line.kev}${region}${correction}`
+      return `${line.kev}${region}${continuum}${correction}`
     })
     .join(', '),
 })

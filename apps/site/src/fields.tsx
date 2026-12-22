@@ -1,7 +1,9 @@
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
+import { targetLabel } from './elements'
+import { counts } from './format'
 import type { Counting } from './measurement'
-import { shownProblem } from './session'
+import { catalogue, opened, shownProblem } from './session'
 
 interface Named {
   /** Also the name that problems.ts gives the field. */
@@ -61,9 +63,7 @@ export function Input(props: InputProps & { children?: JSX.Element }) {
 }
 
 /** A number with its standard uncertainty. */
-export function Measured(
-  props: InputProps & { sigma: string; onSigma: (value: string) => void },
-) {
+export function Measured(props: InputProps & { sigma: string; onSigma: (value: string) => void }) {
   return (
     <Field id={props.id} label={props.label} hint={props.hint}>
       <Box {...props} kind="number" described={describedBy(props.id, props.hint)} />
@@ -111,7 +111,8 @@ export function Select(
   props: Named & {
     value: string
     onValue: (value: string) => void
-    options: [value: string, label: string][]
+    options?: [value: string, label: string][]
+    children?: JSX.Element
   },
 ) {
   return (
@@ -122,9 +123,28 @@ export function Select(
         aria-invalid={shownProblem(props.id) ? 'true' : undefined}
         onChange={(event) => props.onValue(event.currentTarget.value)}
       >
-        <Options options={props.options} value={props.value} />
+        <Options options={props.options ?? []} value={props.value} />
+        {props.children}
       </select>
     </Field>
+  )
+}
+
+/** Every target, those of slow neutrons apart from those of fast ones. */
+export function TargetOptions(props: { value: string }) {
+  const options = (fast: boolean) =>
+    catalogue()!
+      .filter((target) => target.fast === fast)
+      .map((target): [string, string] => [target.name, targetLabel(target)])
+  return (
+    <>
+      <optgroup label="Slow neutrons">
+        <Options options={options(false)} value={props.value} />
+      </optgroup>
+      <optgroup label="Fast neutrons">
+        <Options options={options(true)} value={props.value} />
+      </optgroup>
+    </>
   )
 }
 
@@ -140,6 +160,30 @@ export function Options(props: { options: [value: string, label: string][]; valu
   )
 }
 
+/** The start of a count, which many files state. */
+export function Started(props: {
+  id: string
+  hint?: string
+  of: Counting
+  onValue: (value: string) => void
+}) {
+  const stated = () => opened()[props.of.spectrum]?.started
+  const hint = () =>
+    [stated() && `Empty: ${stated()!.replace('T', ' ')}, as in the file.`, props.hint]
+      .filter(Boolean)
+      .join(' ')
+  return (
+    <Input
+      id={`${props.id}-started`}
+      label="Start of its count"
+      hint={hint()}
+      kind="moment"
+      value={props.of.started}
+      onValue={props.onValue}
+    />
+  )
+}
+
 /** The part of a count that its file and the catalogue usually settle. */
 export function CountingOptions(props: {
   id: string
@@ -147,15 +191,25 @@ export function CountingOptions(props: {
   onValue: (key: keyof Counting, value: string) => void
   children?: JSX.Element
 }) {
+  const stated = (key: 'live' | 'real') => {
+    const file = opened()[props.of.spectrum]
+    if (!file) return undefined
+    const time = file[key]
+    return time === null ? 'The file does not say' : `Empty: ${counts(time)}, as in the file`
+  }
+  const untimed = () => {
+    const file = opened()[props.of.spectrum]
+    return !!file && (file.live === null || file.real === null)
+  }
   return (
-    <details class="more">
+    <details class="more" open={untimed()}>
       <summary>Counting times and lines</summary>
       <div class="fields">
         <div class="pair">
           <Input
             id={`${props.id}-live`}
             label="Live time"
-            hint="Empty: as in the spectrum"
+            hint={stated('live')}
             kind="number"
             unit="s"
             value={props.of.live}
@@ -164,7 +218,7 @@ export function CountingOptions(props: {
           <Input
             id={`${props.id}-real`}
             label="Real time"
-            hint="Empty: as in the spectrum"
+            hint={stated('real')}
             kind="number"
             unit="s"
             value={props.of.real}
@@ -174,7 +228,7 @@ export function CountingOptions(props: {
         <Input
           id={`${props.id}-lines`}
           label="Lines (keV)"
-          hint="Empty: the strong ones. Write 411.8 in 817-830 to choose the channels to sum, and 411.8 x 1.02 ± 0.01 to correct the counts, as for coincidence summing."
+          hint="Empty: the strong ones. Write 411.8 in 817-830 to choose the channels to sum, 411.8 sides 4+8 to choose how many on each side give the background, and 411.8 x 1.02 ± 0.01 to correct the counts, as for coincidence summing."
           wide
           value={props.of.lines}
           onValue={(value) => props.onValue('lines', value)}

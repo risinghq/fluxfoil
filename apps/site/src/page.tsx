@@ -42,7 +42,8 @@ export function Provenance() {
       <div role="status">
         <Show when={stale()}>
           <p class="notice">
-            Your measurement has changed since this result. <a href="/monitors">Find the flux again</a>
+            Your measurement has changed since this result.{' '}
+            <a href="/monitors">Find the flux again</a>
           </p>
         </Show>
       </div>

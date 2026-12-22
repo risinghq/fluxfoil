@@ -1,16 +1,14 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
-import { targetLabel } from '../elements'
-import { readSpectrum } from '../engine'
-import { Options, ProblemText } from '../fields'
+import { createSignal, For, Show } from 'solid-js'
+import type { CountFile } from '../engine'
+import { Options, ProblemText, TargetOptions } from '../fields'
 import { counts } from '../format'
 import {
   add,
   begun,
   CALIBRATION,
-  catalogue,
-  files,
   fillInExample,
   names,
+  opened,
   removeFile,
   role,
   setRole,
@@ -40,14 +38,14 @@ export function SpectraPage() {
     attempt(async () => {
       const refused = await add(chosen)
       if (refused.length === 0) return undefined
-      return `Left out, since they are not TKA spectra: ${refused.join(', ')}`
+      return `Left out:\n${refused.join('\n')}`
     })
 
   return (
     <StepPage
       step="spectra"
       title="Spectra"
-      lead="Choose the spectrum of your calibration source and those of your monitors. They stay on this device."
+      lead="Choose the spectrum of your calibration source and those of your monitors, or tables of their peak areas. They stay on this device."
     >
       <div class="actions">
         <Picker label={begun() ? 'Add files' : 'Choose files'} onPick={pick} />
@@ -71,12 +69,15 @@ export function SpectraPage() {
         <ProblemText field="files" />
       </div>
 
+      <PasteTable onAdd={pick} />
+
       <Show
         when={begun()}
         fallback={
           <p class="note">
-            A TKA file has one number per line. If you saved a setup before, choose its{' '}
-            <code>irradiation.toml</code> together with the spectra. No spectra at hand?{' '}
+            Genie spectra (CNF, TKA) and reports, SPE files, text tables and Excel workbooks all
+            work. If you saved a setup before, choose its <code>irradiation.toml</code> together
+            with the files. No spectra at hand?{' '}
             <button
               type="button"
               class="link"
@@ -96,26 +97,90 @@ export function SpectraPage() {
   )
 }
 
+/** Takes peak areas copied from a spreadsheet or another program. */
+function PasteTable(props: { onAdd: (files: File[]) => void }) {
+  const [name, setName] = createSignal('')
+  const [table, setTable] = createSignal('')
+  return (
+    <details class="more">
+      <summary>Paste a table of peak areas</summary>
+      <div class="fields">
+        <div class="field">
+          <label for="table-name">What it measured</label>
+          <p class="hint" id="table-name-hint">
+            As in gold, or Eu-152 for the calibration source
+          </p>
+          <div class="controls">
+            <input
+              id="table-name"
+              autocomplete="off"
+              aria-describedby="table-name-hint"
+              value={name()}
+              onInput={(event) => setName(event.currentTarget.value)}
+            />
+          </div>
+        </div>
+        <div class="field">
+          <label for="table">Table</label>
+          <p class="hint" id="table-hint">
+            One row for each peak: its energy in keV, its net area and the standard uncertainty of
+            that area. Copied cells of a spreadsheet work.
+          </p>
+          <div class="controls">
+            <textarea
+              id="table"
+              rows="6"
+              spellcheck={false}
+              aria-describedby="table-hint"
+              value={table()}
+              onInput={(event) => setTable(event.currentTarget.value)}
+            />
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={!name().trim() || !table().trim()}
+          onClick={() => {
+            props.onAdd([new File([table()], `${name().trim()}.txt`)])
+            setName('')
+            setTable('')
+          }}
+        >
+          Add the table
+        </button>
+      </div>
+    </details>
+  )
+}
+
+/** The format of a file and how much it holds. */
+function summary(file: CountFile): string {
+  const size = file.counts
+    ? `${counts(file.counts.length)} channels`
+    : `${counts(file.areas!.length)} peak ${file.areas!.length === 1 ? 'area' : 'areas'}`
+  const time = file.live === null ? 'no counting time' : `${counts(file.live)} s live`
+  return [file.format, size, time].join(', ')
+}
+
 function Row(props: { name: string }) {
-  const spectrum = createMemo(() => readSpectrum(files()[props.name]))
-  const options = (): [string, string][] => [
-    ['', 'Not used'],
-    [CALIBRATION, 'Calibration source'],
-    ...catalogue()!.map((target): [string, string] => [target.name, targetLabel(target)]),
-  ]
   return (
     <li>
       <div>
         <strong>{props.name}</strong>
-        <span>
-          {counts(spectrum().live)} s live, {counts(spectrum().counts.length)} channels
-        </span>
+        <Show when={opened()[props.name]}>{(file) => <span>{summary(file())}</span>}</Show>
       </div>
       <select
         aria-label={`What ${props.name} measured`}
         onChange={(event) => setRole(props.name, event.currentTarget.value)}
       >
-        <Options options={options()} value={role(props.name)} />
+        <Options
+          options={[
+            ['', 'Not used'],
+            [CALIBRATION, 'Calibration source'],
+          ]}
+          value={role(props.name)}
+        />
+        <TargetOptions value={role(props.name)} />
       </select>
       <button
         type="button"

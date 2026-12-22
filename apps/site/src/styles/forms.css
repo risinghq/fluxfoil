@@ -56,7 +56,8 @@
   }
 
   input,
-  select {
+  select,
+  textarea {
     width: 15rem;
     min-width: 0;
     max-width: 100%;
@@ -82,8 +83,14 @@
     width: 7rem;
   }
 
-  input.wide {
+  input.wide,
+  textarea {
     width: 100%;
+  }
+
+  textarea {
+    padding-block: 0.5rem;
+    resize: vertical;
   }
 
   .number ~ select {
@@ -108,8 +115,11 @@
     margin-block-start: 0;
   }
 
-  .fields > .quiet {
+  .fields > button {
     justify-self: start;
+  }
+
+  .fields > .quiet {
     margin-inline-start: -1rem;
   }
 
@@ -203,7 +213,8 @@
   @media (max-width: 56rem) {
     /* Safari zooms into a field with smaller text. */
     input,
-    select {
+    select,
+    textarea {
       min-height: 2.75rem;
       font-size: 1rem;
     }

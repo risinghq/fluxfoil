@@ -1,8 +1,9 @@
 //! fluxfoil for a browser. Results cross to JavaScript as JSON text.
 
-use fluxfoil::catalogue::Catalogue;
-use fluxfoil::spectrum::Spectrum;
+use fluxfoil::catalogue::{Catalogue, Reaction};
+use fluxfoil::file::{Content, CountFile};
 use fluxfoil::{Error, Irradiation};
+use js_sys::Uint8Array;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
@@ -15,7 +16,7 @@ pub fn targets() -> String {
             json!({
                 "name": target.name,
                 "element": target.element,
-                "lines_kev": target.lines_kev,
+                "fast": matches!(target.reaction, Reaction::Threshold(_)),
             })
         })
         .collect::<Value>()
@@ -30,27 +31,44 @@ pub fn read_input(text: &str) -> Result<String, JsError> {
     Ok(plain(toml::Value::Table(table)).to_string())
 }
 
-/// Reads a TKA file. The first count belongs to channel 1.
+/// Reads the file of a count. `counts` starts at channel 1. `channels` holds
+/// where the file's own energy scale puts each of `energies`, in keV.
 #[wasm_bindgen]
-pub fn read_spectrum(text: &str) -> Result<String, JsError> {
-    let spectrum = Spectrum::from_tka(text)?;
+pub fn read_file(bytes: &[u8], energies: &[f64]) -> Result<String, JsError> {
+    let file = CountFile::read(bytes)?;
+    let (counts, areas) = match &file.content {
+        Content::Spectrum(spectrum) => (Some(spectrum.slice(1, spectrum.channels())), None),
+        Content::Areas(areas) => (None, Some(areas)),
+    };
+    let channels = file.scale.map(|scale| {
+        let channel = |energy: &f64| scale.channel(*energy);
+        energies.iter().map(channel).collect::<Vec<f64>>()
+    });
     Ok(json!({
-        "live": spectrum.live,
-        "real": spectrum.real,
-        "counts": spectrum.slice(1, spectrum.channels()),
+        "format": file.format,
+        "started": file.started.map(|date| date.to_string()),
+        "live": file.live,
+        "real": file.real,
+        "counts": counts,
+        "areas": areas,
+        "channels": channels,
     })
     .to_string())
 }
 
-/// Evaluates an input file. `texts` holds the spectra that `names` lists, in
+/// Evaluates an input file. `contents` holds the files that `names` lists, in
 /// the same order.
 #[wasm_bindgen]
-pub fn evaluate(input: &str, names: Vec<String>, texts: Vec<String>) -> Result<String, JsError> {
+pub fn evaluate(
+    input: &str,
+    names: Vec<String>,
+    contents: Vec<Uint8Array>,
+) -> Result<String, JsError> {
     let load = |wanted: &str| {
         names
             .iter()
             .position(|name| name == wanted)
-            .and_then(|i| texts.get(i).cloned())
+            .and_then(|i| contents.get(i).map(Uint8Array::to_vec))
             .ok_or_else(|| Error::new("the file is missing"))
     };
     let evaluation = fluxfoil::evaluate(&Irradiation::parse(input)?, load)?;

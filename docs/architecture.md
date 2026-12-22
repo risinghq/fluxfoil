@@ -6,26 +6,30 @@ prints. The library does no file access, so the [site](#site) runs it in the
 browser. The steps below follow `fluxfoil run`.
 
 1. [run.rs](../crates/fluxfoil/src/bin/fluxfoil/run.rs) reads the input file and
-   gives the library a function that loads a spectrum by name.
+   gives the library a function that loads the bytes of a file by name.
 2. [irradiation.rs](../crates/fluxfoil/src/irradiation.rs) turns the text into
    an `Irradiation` and checks each value on its own.
 3. [evaluate.rs](../crates/fluxfoil/src/evaluate.rs) runs the steps below and
    collects the `Evaluation`, the one value that the command prints as text or
    JSON.
-4. [spectrum.rs](../crates/fluxfoil/src/spectrum.rs) holds the counts and the
+4. [file/](../crates/fluxfoil/src/file/mod.rs) turns those bytes into a
+   `CountFile`, with a module for each [format](formats.md). It holds a spectrum or
+   the peak areas that another program found.
+5. [spectrum.rs](../crates/fluxfoil/src/spectrum.rs) holds the counts and the
    energy scale. [peak.rs](../crates/fluxfoil/src/peak.rs) finds and sums the
    peaks.
-5. [activity.rs](../crates/fluxfoil/src/activity.rs) turns peaks into a
+6. [activity.rs](../crates/fluxfoil/src/activity.rs) turns peaks into a
    `Reading` per line. The calibration source and the monitors both go through
    it.
-6. [efficiency.rs](../crates/fluxfoil/src/efficiency.rs) fits the readings of
+7. [efficiency.rs](../crates/fluxfoil/src/efficiency.rs) fits the readings of
    the source to a `Curve`, which turns the readings of a monitor into an
    activity.
-7. [sample.rs](../crates/fluxfoil/src/sample.rs) counts the target atoms of a
+8. [sample.rs](../crates/fluxfoil/src/sample.rs) counts the target atoms of a
    monitor and takes its two factors from
    [shielding.rs](../crates/fluxfoil/src/shielding.rs).
-8. [flux.rs](../crates/fluxfoil/src/flux.rs) receives one `Probe` per monitor,
-   its rate and factors, and solves for the flux.
+9. [flux.rs](../crates/fluxfoil/src/flux.rs) receives one `Probe` per capture
+   monitor, its rate and factors, and solves for the flux. A threshold monitor
+   gives its fast flux in `evaluate.rs`.
 
 Three modules serve all the steps:
 
@@ -53,7 +57,7 @@ four steps that ask for a measurement and three pages that show a result.
    a field. A step shows its problems once the person tries to leave it. What
    only the evaluation can tell comes from the library.
 3. [crates/fluxfoil-wasm/](../crates/fluxfoil-wasm/src/lib.rs) takes the text of
-   the input and of each spectrum, and returns the `Evaluation` as the JSON that
+   the input and the bytes of each file, and returns the `Evaluation` as the JSON that
    `--json` prints. [evaluation.ts](../apps/site/src/evaluation.ts) is the type
    of that JSON and changes with it.
 4. The [pages](../apps/site/src/pages/flux.tsx) of the result round and draw,
@@ -61,7 +65,7 @@ four steps that ask for a measurement and three pages that show a result.
    curve come from the library.
 
 [session.ts](../apps/site/src/session.ts) holds what the pages share: the
-measurement, its spectra and the result. It keeps them in the browser's local
+measurement, its files and the result. It keeps them in the browser's local
 storage, under a prefix whose number goes up when their shape changes.
 
 The result pages show the synthetic irradiation until a person evaluates their

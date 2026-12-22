@@ -2,13 +2,22 @@
  * result on show. All of it is kept in this browser. */
 
 import { createEffect, createMemo, createRoot, createSignal, createStore, deep } from 'solid-js'
-import { guessTarget, looksLikeCalibration } from './elements'
-import { evaluate, readInput, readSpectrum, ready, type Target, targets } from './engine'
+import { cadmiumFactor, guessTarget, looksCovered, looksLikeCalibration } from './elements'
+import {
+  type CountFile,
+  evaluate,
+  type Files,
+  readFile,
+  readInput,
+  ready,
+  type Target,
+  targets,
+} from './engine'
 import type { Evaluation } from './evaluation'
 import { example } from './example'
 import { arrange, match } from './files'
-import { blank, fromInput, type Measurement, newMonitor, toToml } from './measurement'
-import { type Problem, problemsOf, type Step } from './problems'
+import { blank, fromInput, type Measurement, type Monitor, newMonitor, toToml } from './measurement'
+import { type Problem, problemsOf, scaleOf, type Step } from './problems'
 
 export interface Result {
   evaluation: Evaluation
@@ -20,12 +29,10 @@ export interface Result {
   replaced?: boolean
 }
 
-type Files = Record<string, string>
-
 const exampleResult: Result = { evaluation: example.evaluation, input: example.input, own: false }
 
 /** Changes with the shape of what is stored, so an older one is left alone. */
-const PREFIX = 'fluxfoil.2.'
+const PREFIX = 'fluxfoil.3.'
 
 function recall<T>(key: string, otherwise: T): T {
   try {
@@ -44,9 +51,25 @@ function remember(key: string, value: unknown) {
   }
 }
 
+/** Storage holds text, and a file can be binary. */
+const packed = (files: Files) =>
+  Object.fromEntries(
+    Object.entries(files).map(([name, bytes]) => [
+      name,
+      btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')),
+    ]),
+  )
+const unpacked = (files: Record<string, string>): Files =>
+  Object.fromEntries(
+    Object.entries(files).map(([name, text]) => [
+      name,
+      Uint8Array.from(atob(text), (character) => character.charCodeAt(0)),
+    ]),
+  )
+
 function start() {
   const [measurement, change] = createStore<Measurement>(recall('measurement', blank()))
-  const [files, setFiles] = createSignal<Files>(recall('files', {}))
+  const [files, setFiles] = createSignal<Files>(unpacked(recall('files', {})))
   const [result, setResult] = createSignal<Result>(recall('result', exampleResult))
   const [listed, setListed] = createSignal<Target[]>()
   const [broken, setBroken] = createSignal(false)
@@ -61,19 +84,28 @@ function start() {
     () => JSON.stringify(deep(measurement)),
     (text) => remember('measurement', JSON.parse(text)),
   )
-  createEffect(files, (files) => remember('files', files))
+  createEffect(files, (files) => remember('files', packed(files)))
   createEffect(result, (result) => remember('result', result))
 
   /** The targets of the library and the person's own. */
   const catalogue = createMemo(() => {
     const own = measurement.nuclides
       .filter(({ name }) => name !== '')
-      .map(({ name, element }): Target => ({ name, element, lines_kev: [] }))
+      .map(({ name, element }): Target => ({ name, element, fast: false }))
     const kept = listed()?.filter(({ name }) => !own.some((nuclide) => nuclide.name === name))
     return kept && [...kept, ...own]
   })
   const names = createMemo(() => Object.keys(files()).sort((a, b) => a.localeCompare(b)))
-  const problems = createMemo(() => problemsOf(deep(measurement), names()))
+  /** What each file says. Empty until the library has loaded. */
+  const opened = createMemo((): Record<string, CountFile> => {
+    if (!listed()) return {}
+    return Object.fromEntries(names().map((name) => [name, readFile(files()[name])]))
+  })
+  const fast = createMemo(
+    () => new Set(catalogue()?.flatMap(({ name, fast }) => (fast ? [name] : []))),
+  )
+  const problems = createMemo(() => problemsOf(deep(measurement), opened(), fast()))
+  const scale = createMemo(() => scaleOf(deep(measurement), opened()))
   const input = createMemo(() => toToml(deep(measurement)))
 
   return {
@@ -82,6 +114,9 @@ function start() {
     files,
     setFiles,
     names,
+    opened,
+    fast,
+    scale,
     result,
     setResult,
     catalogue,
@@ -94,7 +129,9 @@ function start() {
 }
 
 const session = createRoot(start)
-export const { measurement, change, files, names, result, catalogue, broken, problems } = session
+export const { measurement, change, names, opened, fast, scale, result } = session
+export const { catalogue, broken, problems } = session
+const { files } = session
 
 export const stale = () =>
   result().own && (result().replaced === true || result().input !== session.input())
@@ -137,8 +174,7 @@ function setup(name: string, text: string): Measurement {
   }
 }
 
-/** Takes the files a person chose. Returns the names of those that are not
- * spectra. */
+/** Takes the files a person chose. Returns why each one left out was refused. */
 export async function add(chosen: File[]): Promise<string[]> {
   await ready
   const { input, others } = arrange(chosen)
@@ -147,12 +183,12 @@ export async function add(chosen: File[]): Promise<string[]> {
   const spectra: Files = {}
   const refused: string[] = []
   for (const [name, file] of others) {
-    const text = await file.text()
+    const bytes = new Uint8Array(await file.arrayBuffer())
     try {
-      readSpectrum(text)
-      spectra[name] = text
-    } catch {
-      refused.push(name)
+      readFile(bytes)
+      spectra[name] = bytes
+    } catch (error) {
+      refused.push(`${name}: ${error instanceof Error ? error.message : error}`)
     }
   }
 
@@ -161,7 +197,9 @@ export async function add(chosen: File[]): Promise<string[]> {
   const all = { ...before, ...spectra }
   if (next) replace(next, all)
   else session.setFiles(all)
-  if (Object.keys(spectra).some((name) => name in before && before[name] !== spectra[name])) {
+  const differs = (a: Uint8Array, b: Uint8Array) =>
+    a.length !== b.length || a.some((byte, i) => byte !== b[i])
+  if (Object.keys(spectra).some((name) => name in before && differs(before[name], spectra[name]))) {
     session.setResult((result) => (result.own ? { ...result, replaced: true } : result))
   }
 
@@ -175,14 +213,35 @@ export async function add(chosen: File[]): Promise<string[]> {
     for (const name of fresh.filter((name) => !used.includes(name))) {
       const target = guessTarget(name, targets())
       if (!m.calibration.spectrum && looksLikeCalibration(name)) m.calibration.spectrum = name
-      else if (target) m.monitors.push(newMonitor(stem(name), target.name, name))
+      else if (target) m.monitors.push(monitorOf(name, target.name))
     }
   })
   return refused
 }
 
-export const stem = (file: string) =>
-  file.slice(file.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '')
+export const stem = (file: string) => file.slice(file.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '')
+
+function monitorOf(file: string, target: string): Monitor {
+  const monitor = newMonitor(stem(file), target, file)
+  if (looksCovered(file) && !fast().has(target)) cover(monitor)
+  return monitor
+}
+
+/** Puts a monitor under cadmium, with the factor usual for its target. */
+export function cover(monitor: Monitor) {
+  monitor.cover = 'cadmium'
+  monitor.cadmium = cadmiumFactor(monitor.target)
+  monitor.cadmiumSigma = ''
+}
+
+/** Changes what a monitor is evaluated by. What the new target cannot use goes. */
+export function retarget(monitor: Monitor, target: string) {
+  monitor.target = target
+  if (fast().has(target)) {
+    monitor.cover = ''
+    monitor.shape = ''
+  } else if (monitor.cover) cover(monitor)
+}
 
 export const CALIBRATION = 'calibration'
 
@@ -199,8 +258,8 @@ export function setRole(file: string, role: string) {
     if (role === CALIBRATION) m.calibration.spectrum = file
     if (role === CALIBRATION || role === '') {
       m.monitors = m.monitors.filter((monitor) => monitor.spectrum !== file)
-    } else if (monitor) monitor.target = role
-    else m.monitors.push(newMonitor(stem(file), role, file))
+    } else if (monitor) retarget(monitor, role)
+    else m.monitors.push(monitorOf(file, role))
   })
 }
 
