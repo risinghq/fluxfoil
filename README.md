@@ -40,7 +40,7 @@ The files stay on your computer.
 - Every result lists the inputs that contribute most to its uncertainty.
 - `--json` gives every number, including the counts and region of each peak.
 - The cross sections, resonances and decay data are built in, each from a
-  named source.
+  named source. The input can add nuclides and elements or replace them.
 
 ## Links
 

@@ -42,8 +42,10 @@ The certificate shifts the whole curve at once. Its uncertainty is kept apart
 from the fit and stays common to every monitor, so it does not average out.
 
 The curve is used from the lowest to the highest line of the source and 1 keV
-beyond. Counts lost to true coincidence summing are not corrected, so source
-and monitors belong far enough from the detector for it to be small.
+beyond. Counts lost to true coincidence summing are not calculated, so source
+and monitors belong far enough from the detector for it to be small. A known
+loss goes in the input as the [correction of a line](input.md#lines), which
+multiplies the net area of the peak.
 
 ## Activity
 
@@ -98,6 +100,8 @@ radius of a sphere. $\Sigma_{tot}(E_{res})$ is the peak of the target's
 resonance at rest. The curve holds for one resonance, so the factor is averaged
 over the resonances of the target with their share of the resonance integral as
 weights.
+
+Factors found another way replace both when the input gives them.
 
 ## Flux
 

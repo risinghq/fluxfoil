@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use toml::value::Datetime;
 
+use crate::catalogue::{Element, LineRow, ResonanceRow};
 use crate::error::{Error, Result};
 use crate::peak::Region;
 use crate::uncertain::Measured;
@@ -19,6 +20,33 @@ pub struct Irradiation {
     pub detector: Detector,
     #[serde(rename = "monitor")]
     pub monitors: Vec<Monitor>,
+    /// Elements that the catalogue lacks, or that replace its own.
+    #[serde(default, rename = "element")]
+    pub elements: BTreeMap<String, Element>,
+    /// The same for the nuclides that capture.
+    #[serde(default, rename = "target")]
+    pub targets: BTreeMap<String, OwnTarget>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnTarget {
+    pub element: String,
+    pub abundance: Measured,
+    pub product: String,
+    pub half_life_s: Measured,
+    pub lines: Vec<LineRow>,
+    pub thermal: Measured,
+    pub integral: Measured,
+    pub effective_energy_ev: Measured,
+    #[serde(default = "one")]
+    pub westcott: f64,
+    #[serde(default)]
+    pub resonances: Vec<ResonanceRow>,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,22 +113,55 @@ pub struct Count<'a> {
 }
 
 /// A line by its energy, `411.8`, or with its channels,
-/// `{ kev = 411.8, region = [817, 830] }`.
+/// `{ kev = 411.8, region = [817, 830], correction = [1.02, 0.01] }`.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(
     untagged,
-    expecting = "expected an energy in keV or `{ kev = 411.8, region = [817, 830] }`"
+    expecting = "expected an energy in keV, or a table with `kev` and `region`, `correction` or both"
 )]
 pub enum LineChoice {
-    Automatic(f64),
-    Manual { kev: f64, region: Region },
+    Energy(f64),
+    Detailed(DetailedLine),
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DetailedLine {
+    pub kev: f64,
+    /// Found automatically when absent.
+    pub region: Option<Region>,
+    /// Multiplies the net area.
+    pub correction: Option<Measured>,
 }
 
 impl LineChoice {
     pub fn energy_kev(self) -> f64 {
         match self {
-            Self::Automatic(kev) | Self::Manual { kev, .. } => kev,
+            Self::Energy(kev) => kev,
+            Self::Detailed(line) => line.kev,
         }
+    }
+
+    pub fn region(self) -> Option<Region> {
+        match self {
+            Self::Energy(_) => None,
+            Self::Detailed(line) => line.region,
+        }
+    }
+
+    pub fn correction(self) -> Option<Measured> {
+        match self {
+            Self::Energy(_) => None,
+            Self::Detailed(line) => line.correction,
+        }
+    }
+
+    fn check(self) -> Result<()> {
+        if self.correction().is_some_and(|c| !c.is_positive()) {
+            return Err(Error::new("correction must be above zero")
+                .within(format_args!("{} keV", self.energy_kev())));
+        }
+        Ok(())
     }
 }
 
@@ -123,6 +184,15 @@ pub struct Monitor {
     pub shape: Option<ShapeKind>,
     pub thickness_mm: Option<f64>,
     pub diameter_mm: Option<f64>,
+    /// Known factors, in place of those a shape gives.
+    pub shielding: Option<Factors>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Factors {
+    pub thermal: Measured,
+    pub resonance: Measured,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -147,8 +217,50 @@ impl Irradiation {
         if !self.detector.efficiency.source.activity_bq.is_positive() {
             return Err(Error::new("activity_bq must be above zero").within("source"));
         }
+        check_lines(self.detector.efficiency.lines.as_deref())
+            .map_err(|e| e.within("[detector.efficiency]"))?;
+        for (name, element) in &self.elements {
+            check_element(element).map_err(|e| e.within(format_args!("[element.{name}]")))?;
+        }
+        for (name, target) in &self.targets {
+            target
+                .check()
+                .map_err(|e| e.within(format_args!("[target.{name}]")))?;
+        }
         for monitor in &self.monitors {
             monitor.check().map_err(|e| e.within(&monitor.name))?;
+        }
+        Ok(())
+    }
+}
+
+impl OwnTarget {
+    fn check(&self) -> Result<()> {
+        for (value, key) in [
+            (self.abundance, "abundance"),
+            (self.half_life_s, "half_life_s"),
+            (self.thermal, "thermal"),
+            (self.integral, "integral"),
+            (self.effective_energy_ev, "effective_energy_ev"),
+        ] {
+            positive(value, key)?;
+        }
+        above_zero(self.westcott, "westcott")?;
+        if self.abundance.value() > 1.0 {
+            return Err(Error::new("abundance is a fraction, at most 1"));
+        }
+        if self.lines.is_empty() {
+            return Err(Error::new("lines must have one line or more"));
+        }
+        for line in &self.lines {
+            above_zero(line.energy_kev, "energy_kev")?;
+            positive(line.percent, "percent")?;
+        }
+        for row in &self.resonances {
+            above_zero(row.energy_ev, "energy_ev")?;
+            above_zero(row.spin_factor, "spin_factor")?;
+            above_zero(row.neutron_ev, "neutron_ev")?;
+            above_zero(row.gamma_ev, "gamma_ev")?;
         }
         Ok(())
     }
@@ -190,6 +302,24 @@ impl Monitor {
                 above_zero(size, key)?;
             }
         }
+        check_lines(self.lines.as_deref())?;
+        if let Some(factors) = &self.shielding {
+            if self.shape.is_some() || self.thickness_mm.is_some() || self.diameter_mm.is_some() {
+                return Err(Error::new(
+                    "give a shape and its size, or `shielding`, not both",
+                ));
+            }
+            for (factor, key) in [
+                (factors.thermal, "thermal"),
+                (factors.resonance, "resonance"),
+            ] {
+                if !factor.is_positive() || factor.value() > 1.0 {
+                    return Err(Error::new(format!(
+                        "the {key} factor of `shielding` must be above 0 and at most 1"
+                    )));
+                }
+            }
+        }
         if let Some(composition) = &self.composition {
             if !composition.values().all(|fraction| fraction.is_positive()) {
                 return Err(Error::new("every mass fraction must be above zero"));
@@ -202,6 +332,33 @@ impl Monitor {
             }
         }
         Ok(())
+    }
+}
+
+fn check_lines(lines: Option<&[LineChoice]>) -> Result<()> {
+    lines
+        .unwrap_or_default()
+        .iter()
+        .try_for_each(|line| line.check())
+}
+
+fn check_element(element: &Element) -> Result<()> {
+    positive(element.weight, "weight")?;
+    above_zero(element.density, "density")?;
+    if element.absorption >= 0.0 && element.absorption.is_finite() {
+        Ok(())
+    } else {
+        Err(Error::new("absorption must be zero or more"))
+    }
+}
+
+fn positive(value: Measured, key: &str) -> Result<()> {
+    if value.is_positive() {
+        Ok(())
+    } else {
+        Err(Error::new(format!(
+            "{key} must be above zero, with no negative uncertainty"
+        )))
     }
 }
 

@@ -1,14 +1,16 @@
 //! fluxfoil for a browser. Results cross to JavaScript as JSON text.
 
+use fluxfoil::catalogue::Catalogue;
 use fluxfoil::spectrum::Spectrum;
-use fluxfoil::{Error, Irradiation, catalogue};
+use fluxfoil::{Error, Irradiation};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
 /// The nuclides a monitor can be evaluated by.
 #[wasm_bindgen]
 pub fn targets() -> String {
-    catalogue::targets()
+    Catalogue::built_in()
+        .targets()
         .map(|target| {
             json!({
                 "name": target.name,

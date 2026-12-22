@@ -2,11 +2,11 @@
 
 use std::f64::consts::PI;
 
-use crate::catalogue::{self, Target};
+use crate::catalogue::{Catalogue, Target};
 use crate::error::{Error, Result};
 use crate::irradiation::{Monitor, ShapeKind};
 use crate::shielding::{self, Shape};
-use crate::uncertain::{Uncertain, propagate};
+use crate::uncertain::{Measured, Uncertain, propagate};
 
 const AVOGADRO: f64 = 6.022_140_76e23;
 const BARN: f64 = 1e-24;
@@ -18,7 +18,12 @@ pub struct Sample {
 }
 
 impl Sample {
-    pub fn new(monitor: &Monitor, target: &Target, neutron_temperature_k: f64) -> Result<Self> {
+    pub fn new(
+        catalogue: &Catalogue,
+        monitor: &Monitor,
+        target: &Target,
+        neutron_temperature_k: f64,
+    ) -> Result<Self> {
         let composition = composition(monitor, target);
         let Some((_, fraction)) = composition.iter().find(|(e, _)| *e == target.element) else {
             return Err(Error::new(format!(
@@ -26,7 +31,7 @@ impl Sample {
                 target.element, target.name
             )));
         };
-        let element = catalogue::element(&target.element)?;
+        let element = catalogue.element(&target.element)?;
         let weight = element
             .weight
             .from_source(format!("{} atomic weight", target.element));
@@ -39,9 +44,19 @@ impl Sample {
             .from_source(format!("{} mass", monitor.name));
         let atoms = propagate([&mass, &per_gram], |[mass, n]| mass * 1e-3 * n);
 
+        if let Some(factors) = &monitor.shielding {
+            let factor = |value: Measured, kind: &str| {
+                value.from_source(format!("{} {kind} self-shielding", monitor.name))
+            };
+            return Ok(Self {
+                atoms,
+                thermal_shielding: factor(factors.thermal, "thermal"),
+                resonance_shielding: factor(factors.resonance, "resonance"),
+            });
+        }
         let density = match monitor.density {
             Some(density) => density,
-            None => mixed_density(&composition)?,
+            None => mixed_density(catalogue, &composition)?,
         };
         let Some(shape) = shape(monitor, density)? else {
             return Ok(Self {
@@ -50,8 +65,15 @@ impl Sample {
                 resonance_shielding: Uncertain::exact(1.0),
             });
         };
+        if target.resonances.is_empty() {
+            return Err(Error::new(format!(
+                "{} has no `resonances`, which self-shielding needs; add them, or give the \
+                 factors in `shielding` in place of the shape",
+                target.name
+            )));
+        }
         let absorption = density
-            * absorption_per_gram(&composition)?
+            * absorption_per_gram(catalogue, &composition)?
             * shielding::maxwellian_mean(neutron_temperature_k);
         let target_density = propagate([&per_gram], |[n]| n * density * BARN);
         Ok(Self {
@@ -76,19 +98,19 @@ fn composition(monitor: &Monitor, target: &Target) -> Vec<(String, Uncertain)> {
 }
 
 /// The density if the elements kept their own volumes.
-fn mixed_density(composition: &[(String, Uncertain)]) -> Result<f64> {
+fn mixed_density(catalogue: &Catalogue, composition: &[(String, Uncertain)]) -> Result<f64> {
     let mut volume = 0.0;
     for (element, fraction) in composition {
-        volume += fraction.value / catalogue::element(element)?.density;
+        volume += fraction.value / catalogue.element(element)?.density;
     }
     Ok(1.0 / volume)
 }
 
 /// Absorption cross section for 2200 m/s of one gram, in cm².
-fn absorption_per_gram(composition: &[(String, Uncertain)]) -> Result<f64> {
+fn absorption_per_gram(catalogue: &Catalogue, composition: &[(String, Uncertain)]) -> Result<f64> {
     let mut sum = 0.0;
     for (name, fraction) in composition {
-        let element = catalogue::element(name)?;
+        let element = catalogue.element(name)?;
         sum += AVOGADRO * fraction.value / element.weight.value() * element.absorption * BARN;
     }
     Ok(sum)

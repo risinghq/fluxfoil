@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::f64::consts::{LN_2, PI};
 
-use fluxfoil::{Error, Irradiation, Result, catalogue};
+use fluxfoil::catalogue::{Catalogue, Decay, Target};
+use fluxfoil::{Error, Irradiation, Result};
 use toml::value::Datetime;
 
 pub const THERMAL: f64 = 5.0e11;
@@ -19,17 +20,19 @@ pub fn simulate(
     input: &Irradiation,
     mut noise: impl FnMut(f64) -> f64,
 ) -> Result<HashMap<String, String>> {
+    let catalogue = Catalogue::with(input)?;
     let mut files = HashMap::new();
     let calibration = &input.detector.efficiency;
     let source = &calibration.source;
     let age = seconds(&calibration.started) - seconds(&source.date);
-    let activity = source.activity_bq.value() * remaining(&source.nuclide, age)?;
-    let text = spectrum(&source.nuclide, activity, &mut noise)?;
+    let decay = catalogue.decay(&source.nuclide)?;
+    let activity = source.activity_bq.value() * remaining(decay, age);
+    let text = spectrum(decay, activity, &mut noise);
     files.insert(calibration.spectrum.clone(), text);
 
     for monitor in &input.monitors {
-        let target = catalogue::target(&monitor.target)?;
-        let element = catalogue::element(&target.element)?;
+        let target = catalogue.target(&monitor.target)?;
+        let element = catalogue.element(&target.element)?;
         let fraction = match &monitor.composition {
             Some(composition) => composition
                 .get(&target.element)
@@ -42,9 +45,9 @@ pub fn simulate(
         let cooling = seconds(&monitor.started) - seconds(&input.irradiation.end);
         let activity = rate_per_atom(target)
             * atoms
-            * (1.0 - remaining(&target.product, input.irradiation.seconds)?)
-            * remaining(&target.product, cooling)?;
-        let text = spectrum(&target.product, activity, &mut noise)?;
+            * (1.0 - remaining(&target.decay, input.irradiation.seconds))
+            * remaining(&target.decay, cooling);
+        let text = spectrum(&target.decay, activity, &mut noise);
         files.insert(monitor.spectrum.clone(), text);
     }
     Ok(files)
@@ -52,7 +55,7 @@ pub fn simulate(
 
 /// The rate the model of docs/theory.md predicts, written out on its own and
 /// without self-shielding.
-fn rate_per_atom(target: &catalogue::Target) -> f64 {
+fn rate_per_atom(target: &Target) -> f64 {
     let (s0, i0) = (target.thermal.value, target.integral.value);
     let tail = 0.429 * s0;
     let epithermal = (i0 - tail) / target.effective_energy_ev.value.powf(ALPHA)
@@ -65,10 +68,9 @@ fn efficiency(kev: f64) -> f64 {
     (-5.4 - 0.75 * x - 0.08 * x * x).exp()
 }
 
-/// A TKA file of `activity` Bq of `nuclide` on a sloping background, with
+/// A TKA file of `activity` Bq of a nuclide on a sloping background, with
 /// 2 channels per keV.
-fn spectrum(nuclide: &str, activity: f64, noise: &mut impl FnMut(f64) -> f64) -> Result<String> {
-    let decay = catalogue::decay(nuclide)?;
+fn spectrum(decay: &Decay, activity: f64, noise: &mut impl FnMut(f64) -> f64) -> String {
     let decayed = LN_2 / decay.half_life.value * REAL;
     let decays = activity * LIVE * -(-decayed).exp_m1() / decayed;
     let mut lines = vec![LIVE.to_string(), REAL.to_string()];
@@ -84,13 +86,12 @@ fn spectrum(nuclide: &str, activity: f64, noise: &mut impl FnMut(f64) -> f64) ->
         }
         lines.push(format!("{:.0}", noise(count)));
     }
-    Ok(lines.join("\n") + "\n")
+    lines.join("\n") + "\n"
 }
 
 /// The share of a nuclide left after some seconds.
-fn remaining(nuclide: &str, seconds: f64) -> Result<f64> {
-    let half_life = catalogue::decay(nuclide)?.half_life.value;
-    Ok((-LN_2 * seconds / half_life).exp())
+fn remaining(decay: &Decay, seconds: f64) -> f64 {
+    (-LN_2 * seconds / decay.half_life.value).exp()
 }
 
 /// Seconds from a fixed day to a date without an offset.

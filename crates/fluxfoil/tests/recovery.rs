@@ -85,6 +85,55 @@ fn a_fit_finds_alpha_too() {
 }
 
 #[test]
+fn a_nuclide_of_the_input_stands_for_one_of_the_catalogue() {
+    // Molybdenum under names the catalogue lacks, with its round data.
+    let own = r#"
+[element.Xx]
+weight = 95.95
+density = 10.22
+absorption = 2.48
+[target.Xx-98]
+element = "Xx"
+abundance = 0.243
+product = "Xx-99"
+half_life_s = 237500
+lines = [{ energy_kev = 739.5, percent = [12.1, 0.2] }]
+thermal = [0.13, 0.006]
+integral = [6.7, 0.3]
+effective_energy_ev = [241, 17]
+"#;
+    let input = INPUT.replace(r#"target = "Mo-98""#, r#"target = "Xx-98""#) + own;
+    assert_recovers(&noise_free(&input), SUMMATION);
+
+    let shaped = input.replace(
+        "mass_mg = 20.0",
+        "mass_mg = 20.0\nshape = \"wire\"\ndiameter_mm = 1",
+    );
+    let shaped = Irradiation::parse(&shaped).unwrap();
+    let files = simulate(&shaped, |count| count).unwrap();
+    let error = evaluate(&shaped, |name| Ok(files[name].clone())).unwrap_err();
+    assert!(error.to_string().contains("resonances"), "{error}");
+}
+
+#[test]
+fn known_corrections_reach_the_rate_with_their_uncertainty() {
+    let plain = noise_free(INPUT);
+    let corrected = noise_free(&INPUT.replace(
+        "mass_mg = 0.001",
+        "mass_mg = 0.001\nlines = [{ kev = 411.8, correction = [1.10, 0.05] }]\n\
+         shielding = { thermal = [0.9, 0.01], resonance = [0.5, 0.02] }",
+    ));
+    let [before, after] = [&plain, &corrected].map(|e| &e.monitors[0]);
+    assert!((after.rate.value / before.rate.value - 1.10).abs() < 1e-9);
+    let added = (after.rate.sigma() / after.rate.value).powi(2)
+        - (before.rate.sigma() / before.rate.value).powi(2);
+    assert!((added.sqrt() - 0.05 / 1.10).abs() < 1e-6);
+    assert_eq!(after.thermal_shielding.value, 0.9);
+    assert_eq!(after.resonance_shielding.sigma(), 0.02);
+    assert!(!corrected.warnings.iter().any(|w| w.starts_with("gold")));
+}
+
+#[test]
 fn the_example_gives_its_flux_through_counting_noise() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/synthetic");
     let load = |name: &str| {
